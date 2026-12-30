@@ -25,6 +25,8 @@
         <button type="button" id="export-json" title="Export JSON">JSON</button>
         <button type="button" id="export-md" title="Export Markdown">MD</button>
         <button type="button" id="import-file" title="Import JSON or Markdown">Import</button>
+        <button type="button" id="account-btn" title="Account and sync">Account</button>
+        <span id="sync-status" title="Sync status">Local</span>
         <button type="button" id="help-btn" title="Help">?</button>
         <input id="file-input" type="file" accept=".json,.md,.markdown,.txt,application/json,text/markdown,text/plain" hidden />
       </header>
@@ -34,6 +36,40 @@
       <div id="search" hidden>
         <input id="search-input" type="search" placeholder="Search nodes" />
         <ul id="search-results"></ul>
+      </div>
+      <div id="account" hidden>
+        <div class="panel">
+          <h1>Account</h1>
+          <div id="account-signed-out">
+            <p>Sign in to sync maps. The app still works locally without an account.</p>
+            <form id="magic-form">
+              <label class="sr-only" for="magic-email">Email</label>
+              <input id="magic-email" type="email" required placeholder="Email" autocomplete="email" />
+              <button type="submit">Send sign-in link</button>
+            </form>
+            <p id="magic-status"></p>
+            <div id="oauth-buttons"></div>
+          </div>
+          <div id="account-signed-in" hidden>
+            <p id="account-email"></p>
+            <div class="row">
+              <button type="button" id="account-export">Export data</button>
+              <button type="button" id="account-logout">Sign out</button>
+              <button type="button" id="account-delete">Delete account</button>
+            </div>
+          </div>
+          <button type="button" id="account-close">Close</button>
+        </div>
+      </div>
+      <div id="conflict" hidden>
+        <div class="panel">
+          <h1>Sync conflict</h1>
+          <p id="conflict-text">This map changed on another device. Choose which version to keep.</p>
+          <div class="row">
+            <button type="button" id="conflict-local">Keep this device</button>
+            <button type="button" id="conflict-server">Use the server copy</button>
+          </div>
+        </div>
       </div>
       <div id="help" hidden>
         <div class="panel">

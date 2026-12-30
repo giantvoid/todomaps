@@ -27,6 +27,22 @@ import { migratePocStorage, readPocLocalStorage } from "./io/migrate";
 import { measureNode } from "./render/measure";
 import { MapView } from "./render/view";
 import { MapStore } from "./storage/db";
+import {
+  downloadAccountExport,
+  downloadMaps,
+  loadSession,
+  mergeRemote,
+  overwriteRemote,
+  pushMap,
+  removeAccount,
+  removeRemoteMap,
+  sendMagicLink,
+  signOut,
+  SyncConflict,
+  uploadLocalMaps,
+} from "./sync/session";
+import { ensureMapUuid } from "./sync/maps";
+import type { MeResponse } from "./sync/api";
 import { applyTheme, THEMES, themeList } from "./themes/themes";
 
 interface Camera {
@@ -63,6 +79,9 @@ export class App {
   private camera: Camera = { panX: 0, panY: 0, zoom: 1 };
   private saveTimer = 0;
   private editing = false;
+  private session: MeResponse | null = null;
+  private syncing = false;
+  private conflict: { local: MindMap; server: MindMap } | null = null;
   private drag:
     | { kind: "pan"; x: number; y: number; panX: number; panY: number }
     | { kind: "node"; id: string; x: number; y: number; moved: boolean }
@@ -113,6 +132,7 @@ export class App {
     await this.store.setMeta(meta);
     this.fillThemeSelect();
     this.fillMapSelect();
+    await this.refreshSession(true);
   }
 
   private bindUi(): void {
@@ -133,6 +153,20 @@ export class App {
     $("export-md").addEventListener("click", () => this.exportMarkdown());
     $("import-file").addEventListener("click", () => ($("file-input") as HTMLInputElement).click());
     $("file-input").addEventListener("change", (event) => void this.importFile(event));
+    $("account-btn").addEventListener("click", () => this.toggleAccount(true));
+    $("account-close").addEventListener("click", () => this.toggleAccount(false));
+    $("account").addEventListener("click", (event) => {
+      if (event.target === $("account")) this.toggleAccount(false);
+    });
+    $("magic-form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      void this.submitMagicLink();
+    });
+    $("account-logout").addEventListener("click", () => void this.logoutAccount());
+    $("account-export").addEventListener("click", () => void this.exportAccountData());
+    $("account-delete").addEventListener("click", () => void this.deleteSignedInAccount());
+    $("conflict-local").addEventListener("click", () => void this.resolveConflict("local"));
+    $("conflict-server").addEventListener("click", () => void this.resolveConflict("server"));
     $("help-btn").addEventListener("click", () => this.toggleHelp(true));
     $("help-close").addEventListener("click", () => this.toggleHelp(false));
     $("help").addEventListener("click", (event) => {
@@ -236,6 +270,7 @@ export class App {
     const meta = await this.store.getMeta();
     meta.activeMapId = this.map.id;
     await this.store.setMeta(meta);
+    if (this.session?.authenticated) await this.syncCurrentMap();
   }
 
   private render(): void {
@@ -425,6 +460,11 @@ export class App {
       if (event.key === "Escape" || event.key === "?") this.toggleHelp(false);
       return;
     }
+    if (!$("account").hidden) {
+      if (event.key === "Escape") this.toggleAccount(false);
+      return;
+    }
+    if (!$("conflict").hidden) return;
     if (typingInField && target !== $("canvas")) return;
 
     const meta = event.ctrlKey || event.metaKey;
@@ -648,6 +688,16 @@ export class App {
     await this.store.putMap(map);
     this.maps.push(map);
     this.map = cloneMap(map);
+    if (this.session?.authenticated) {
+      try {
+        const saved = await pushMap(map);
+        await this.store.putMap(saved);
+        this.maps[this.maps.length - 1] = saved;
+        this.map = cloneMap(saved);
+      } catch {
+        this.setSyncStatus("Offline");
+      }
+    }
     this.history.clear();
     this.selectedId = this.map.root.id;
     this.fillMapSelect();
@@ -672,6 +722,13 @@ export class App {
   private async deleteCurrentMap(): Promise<void> {
     if (!this.map || this.maps.length <= 1) return;
     const id = this.map.id;
+    if (this.session?.authenticated) {
+      try {
+        await removeRemoteMap(id);
+      } catch {
+        this.setSyncStatus("Offline");
+      }
+    }
     await this.store.deleteMap(id);
     this.maps = this.maps.filter((item) => item.id !== id);
     const next = this.maps[0]!;
@@ -704,6 +761,14 @@ export class App {
     imported.theme = this.map?.theme ?? "light";
     await this.store.putMap(imported);
     this.maps.push(imported);
+    if (this.session?.authenticated) {
+      try {
+        const saved = await pushMap(imported);
+        await this.store.putMap(saved);
+      } catch {
+        this.setSyncStatus("Offline");
+      }
+    }
     this.map = cloneMap(imported);
     this.history.clear();
     this.selectedId = this.map.root.id;
@@ -715,6 +780,199 @@ export class App {
 
   private toggleHelp(open: boolean): void {
     $("help").hidden = !open;
+  }
+
+  private toggleAccount(open: boolean): void {
+    $("account").hidden = !open;
+    if (open) this.renderAccount();
+    else $("canvas").focus();
+  }
+
+  private setSyncStatus(text: string): void {
+    $("sync-status").textContent = text;
+  }
+
+  private renderAccount(): void {
+    const signedIn = Boolean(this.session?.authenticated);
+    $("account-signed-out").hidden = signedIn;
+    $("account-signed-in").hidden = !signedIn;
+    $("account-email").textContent = signedIn ? this.session?.email ?? "" : "";
+    const oauth = $("oauth-buttons");
+    oauth.replaceChildren();
+    if (!signedIn && this.session?.loginMethods.google) {
+      oauth.append(this.oauthLink("google", "Google"));
+    }
+    if (!signedIn && this.session?.loginMethods.github) {
+      oauth.append(this.oauthLink("github", "GitHub"));
+    }
+  }
+
+  private oauthLink(provider: string, label: string): HTMLAnchorElement {
+    const link = document.createElement("a");
+    link.href = `/oauth2/authorization/${provider}`;
+    link.textContent = label;
+    return link;
+  }
+
+  private async submitMagicLink(): Promise<void> {
+    const email = ($("magic-email") as HTMLInputElement).value.trim();
+    $("magic-status").textContent = "Sending…";
+    try {
+      await sendMagicLink(email);
+      $("magic-status").textContent = "Check your email for the sign-in link.";
+    } catch {
+      $("magic-status").textContent = "Could not send the sign-in link.";
+    }
+  }
+
+  private async refreshSession(sync: boolean): Promise<void> {
+    this.session = await loadSession();
+    this.renderAccount();
+    if (!this.session?.authenticated) {
+      this.setSyncStatus(this.session ? "Local" : "Local");
+      return;
+    }
+    this.setSyncStatus("Signed in");
+    if (sync) await this.syncAllMaps();
+  }
+
+  private async syncAllMaps(): Promise<void> {
+    if (!this.session?.authenticated || this.syncing) return;
+    this.syncing = true;
+    this.setSyncStatus("Syncing");
+    try {
+      await this.persistLocalOnly();
+      const rewritten = await this.rewriteLocalIds();
+      await uploadLocalMaps(rewritten);
+      const remote = await downloadMaps();
+      const remoteById = new Map(remote.map((map) => [map.id, map]));
+      const merged: MindMap[] = [];
+      for (const local of rewritten) {
+        const server = remoteById.get(local.id);
+        if (!server) {
+          merged.push(local);
+          continue;
+        }
+        const result = mergeRemote(local, server);
+        if (result.conflict) {
+          this.openConflict(local, server);
+          merged.push(local);
+        } else {
+          merged.push(result.map);
+        }
+        remoteById.delete(local.id);
+      }
+      for (const leftover of remoteById.values()) merged.push(leftover);
+      this.maps = merged;
+      await this.store.putMaps(merged);
+      const activeId = this.map?.id;
+      const active = merged.find((map) => map.id === activeId) ?? merged[0];
+      if (active) {
+        this.map = cloneMap(active);
+        this.selectedId = this.map.root.id;
+      }
+      const meta = await this.store.getMeta();
+      meta.activeMapId = this.map?.id ?? null;
+      await this.store.setMeta(meta);
+      this.fillMapSelect();
+      this.render();
+      this.setSyncStatus(this.conflict ? "Conflict" : "Synced");
+    } catch {
+      this.setSyncStatus("Offline");
+    } finally {
+      this.syncing = false;
+    }
+  }
+
+  private async persistLocalOnly(): Promise<void> {
+    if (!this.map) return;
+    await this.store.putMap(this.map);
+    const index = this.maps.findIndex((item) => item.id === this.map!.id);
+    if (index >= 0) this.maps[index] = cloneMap(this.map);
+  }
+
+  private async rewriteLocalIds(): Promise<MindMap[]> {
+    const next: MindMap[] = [];
+    for (const map of this.maps) {
+      const rewritten = ensureMapUuid(map);
+      if (rewritten.id !== map.id) {
+        await this.store.deleteMap(map.id);
+        if (this.map?.id === map.id) this.map = cloneMap(rewritten);
+      }
+      next.push(rewritten);
+    }
+    this.maps = next;
+    await this.store.putMaps(next);
+    return next.map(cloneMap);
+  }
+
+  private async syncCurrentMap(): Promise<void> {
+    if (!this.map || !this.session?.authenticated || this.syncing || this.conflict) return;
+    this.setSyncStatus("Syncing");
+    try {
+      const saved = await pushMap(this.map);
+      if (saved.version !== undefined) this.map.version = saved.version;
+      this.map.updatedAt = saved.updatedAt;
+      await this.store.putMap(this.map);
+      this.setSyncStatus("Synced");
+    } catch (error) {
+      if (error instanceof SyncConflict && this.map) {
+        this.openConflict(this.map, error.server);
+        return;
+      }
+      this.setSyncStatus("Offline");
+    }
+  }
+
+  private openConflict(local: MindMap, server: MindMap): void {
+    this.conflict = { local: cloneMap(local), server: cloneMap(server) };
+    $("conflict-text").textContent =
+      `“${local.title}” changed on another device. Keep this device, or use the server copy.`;
+    $("conflict").hidden = false;
+    this.setSyncStatus("Conflict");
+  }
+
+  private async resolveConflict(choice: "local" | "server"): Promise<void> {
+    if (!this.conflict) return;
+    const { local, server } = this.conflict;
+    this.conflict = null;
+    $("conflict").hidden = true;
+    try {
+      const kept = choice === "server" ? server : await overwriteRemote(local, server.version ?? 0);
+      await this.store.putMap(kept);
+      const index = this.maps.findIndex((map) => map.id === kept.id);
+      if (index >= 0) this.maps[index] = cloneMap(kept);
+      if (this.map?.id === kept.id) {
+        this.map = cloneMap(kept);
+        this.history.clear();
+        this.selectedId = this.map.root.id;
+      }
+      this.fillMapSelect();
+      this.render();
+      this.setSyncStatus("Synced");
+    } catch {
+      this.setSyncStatus("Offline");
+    }
+  }
+
+  private async logoutAccount(): Promise<void> {
+    await signOut();
+    this.session = await loadSession();
+    this.renderAccount();
+    this.setSyncStatus("Local");
+  }
+
+  private async exportAccountData(): Promise<void> {
+    const data = await downloadAccountExport();
+    download("todomaps-account.json", `${JSON.stringify(data, null, 2)}\n`, "application/json");
+  }
+
+  private async deleteSignedInAccount(): Promise<void> {
+    if (!window.confirm("Delete this account and its synced maps? Local copies in this browser stay.")) return;
+    await removeAccount();
+    this.session = await loadSession();
+    this.renderAccount();
+    this.setSyncStatus("Local");
   }
 
   private toggleSearch(open: boolean): void {

@@ -112,6 +112,7 @@ export function cloneMap(map: MindMap): MindMap {
     root: cloneNode(map.root),
     createdAt: map.createdAt,
     updatedAt: map.updatedAt,
+    ...(map.version === undefined ? {} : { version: map.version }),
   };
 }
 

@@ -22,6 +22,7 @@ export interface MindMap {
   root: MapNode;
   createdAt: string;
   updatedAt: string;
+  version?: number | undefined;
 }
 
 export interface MapSummary {

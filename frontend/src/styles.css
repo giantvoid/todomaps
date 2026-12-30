@@ -59,6 +59,10 @@ html, body, #app {
 #toolbar button,
 #toolbar select,
 #help-close,
+#account-close,
+#account button,
+#conflict button,
+#magic-email,
 #search-input {
   font: inherit;
   color: var(--fg);
@@ -174,7 +178,13 @@ html, body, #app {
   pointer-events: none;
 }
 
-#search, #help {
+#sync-status {
+  color: var(--muted);
+  font-size: 12px;
+  min-width: 4.5em;
+}
+
+#search, #help, #account, #conflict {
   position: absolute;
   inset: 0;
   z-index: 10;
@@ -184,7 +194,7 @@ html, body, #app {
   padding-top: 72px;
 }
 
-#search[hidden], #help[hidden], #node-editor[hidden] { display: none !important; }
+#search[hidden], #help[hidden], #account[hidden], #conflict[hidden], #node-editor[hidden] { display: none !important; }
 
 #search { align-items: flex-start; }
 #search-input { width: min(480px, calc(100% - 32px)); }
@@ -228,6 +238,18 @@ html, body, #app {
 .panel dt { font-weight: 650; }
 .panel dd { margin: 0; color: var(--muted); }
 .panel p { color: var(--muted); }
+.panel .row { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+#magic-form { display: flex; gap: 8px; margin: 12px 0; }
+#magic-email { flex: 1; min-width: 0; }
+#oauth-buttons { display: flex; gap: 8px; margin: 8px 0 12px; }
+#oauth-buttons a {
+  color: var(--fg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 4px 8px;
+  text-decoration: none;
+}
+#account-delete { color: var(--danger); }
 
 .sr-only {
   position: absolute;

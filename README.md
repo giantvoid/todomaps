@@ -12,18 +12,27 @@ Live: [https://todomaps.org](https://todomaps.org)
 
 Every node without children is a to-do. As soon as it has children it becomes a group. A group is done when every nested to-do is done. Groups show progress such as `3/7`.
 
-## Milestone 1
-
-The current app is a local-only frontend:
+## What works now
 
 - Arbitrary depth, auto layout, pan/zoom, drag-and-drop reparenting
 - Keyboard-first editing
 - Themes: Light, Dark, ASCII Light, ASCII Dark, Concrete, Cyberpunk
-- Multiple maps in IndexedDB
+- Multiple maps in IndexedDB, usable offline
 - JSON and Markdown import/export
 - Automatic migration from the proof-of-concept `localStorage` key `actionmapping-maps`
+- Optional sign-in with magic link, Google, or GitHub
+- Sync with per-map versions and a conflict choice
+- Account export and account deletion
 
 ## Develop
+
+```bash
+docker compose up --build
+```
+
+Open `http://localhost:5173`. API docs: `http://localhost:8080/api/docs`. Mailpit: `http://localhost:8025`.
+
+Frontend only:
 
 ```bash
 cd frontend
@@ -32,7 +41,12 @@ npm test
 npm run dev
 ```
 
-Open `http://localhost:5173`.
+Backend tests need Docker:
+
+```bash
+cd backend
+mvn test
+```
 
 ## Keyboard
 
@@ -47,6 +61,10 @@ Open `http://localhost:5173`.
 | Ctrl+Z / Ctrl+Y | Undo / redo |
 | Ctrl+K | Search |
 | ? | Help |
+
+## Deploy
+
+See [docs/deploy.md](docs/deploy.md).
 
 ## License
 
