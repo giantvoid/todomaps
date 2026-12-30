@@ -17,6 +17,7 @@ export default defineConfig({
       "/api": apiProxy,
       "/oauth2": apiProxy,
       "/login": apiProxy,
+      "/mcp": apiProxy,
     },
   },
 });

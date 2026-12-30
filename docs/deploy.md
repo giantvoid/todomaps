@@ -1,42 +1,87 @@
 # Deploy
 
-This is the simplest setup that stays easy to operate: one Ubuntu 24.04 host, nginx, PostgreSQL, and a systemd service for the backend. GitHub Actions builds on push to `main` and copies files over SSH as user `deploy`. If the deploy secrets are missing, the workflow exits successfully and changes nothing.
+Production on the existing Hetzner host uses the host PostgreSQL package and a systemd service for the backend. Docker Compose stays the local development stack. That split is the more robust choice on this machine: nginx 1.24 and the certbot nginx plugin already serve other domains, including the current static `todomaps.org` site. A Compose stack would add a second supervisor, a bridge network, and image pulls in front of that same nginx. Host packages get security updates with `apt`, systemd restarts the jar, and the existing deploy workflow already restarts the `todomaps` unit.
 
-## Server layout
+Do not reinstall nginx or certbot, and do not request a new certificate while the current `todomaps.org` certificate is valid. Extend the existing site.
+
+## What this adds
 
 | Path | Purpose |
 | --- | --- |
-| `/var/www/todomaps.org` | Built frontend |
+| `/var/www/todomaps.org` | Built frontend, including the read-only page `/p/<slug>` |
 | `/opt/todomaps/todomaps-backend.jar` | Backend jar |
-| `/etc/todomaps/todomaps.env` | Secrets and runtime config, mode `640`, owned by `root:todomaps` |
-| `todomaps` systemd unit | Runs the jar as user `todomaps` |
+| `/etc/todomaps/todomaps.env` | Runtime config, mode `640`, owned by `root:todomaps` |
+| `todomaps` systemd unit | Runs the jar as user `todomaps`, bound to `127.0.0.1:8080` |
 
-Create the users and directories once:
+nginx keeps TLS and proxies `/api/`, `/oauth2/`, `/login/`, and `/mcp` to the backend. `/p/` is the frontend single-page app.
+
+## Find the existing site
 
 ```bash
-sudo adduser --system --group --home /opt/todomaps todomaps
-sudo adduser --disabled-password --gecos "" deploy
-sudo mkdir -p /var/www/todomaps.org /opt/todomaps /etc/todomaps
-sudo chown deploy:deploy /var/www/todomaps.org /opt/todomaps
-sudo apt update
-sudo apt install -y nginx postgresql openjdk-21-jre-headless certbot python3-certbot-nginx
+sudo nginx -T 2>/dev/null | awk '
+  $1=="#" && $2=="configuration" && $3=="file" { file=$4 }
+  /server_name/ && /todomaps\.org/ { print file }
+' | sort -u
 ```
 
-Create the database:
+Open the printed file. The commands below assume it is `/etc/nginx/sites-available/todomaps.org`. Use the path the command printed if it differs. Leave every other `server` block on this host unchanged.
+
+## Packages, users, database
+
+Install only what is missing. nginx and certbot are already present.
 
 ```bash
-sudo -u postgres createuser todomaps
-sudo -u postgres createdb -O todomaps todomaps
+sudo apt update
+sudo apt install -y postgresql openjdk-21-jre-headless
+id todomaps >/dev/null 2>&1 || sudo adduser --system --group --home /opt/todomaps todomaps
+id deploy >/dev/null 2>&1 || sudo adduser --disabled-password --gecos "" deploy
+sudo mkdir -p /var/www/todomaps.org /opt/todomaps /etc/todomaps
+sudo chown deploy:deploy /var/www/todomaps.org /opt/todomaps
+```
+
+Create the database role and database if they do not exist yet. Replace `replace-me` with a long random password and keep it for the env file.
+
+```bash
+sudo -u postgres psql -tAc "SELECT 1 FROM pg_roles WHERE rolname='todomaps'" | grep -q 1 \
+  || sudo -u postgres createuser todomaps
+sudo -u postgres psql -tAc "SELECT 1 FROM pg_database WHERE datname='todomaps'" | grep -q 1 \
+  || sudo -u postgres createdb -O todomaps todomaps
 sudo -u postgres psql -c "ALTER USER todomaps PASSWORD 'replace-me';"
 ```
 
-Copy `.env.example` to `/etc/todomaps/todomaps.env` and set production values:
+## Runtime config
 
-- `TODOMAPS_PUBLIC_URL=https://todomaps.org`
-- `TODOMAPS_COOKIE_SECURE=true`
-- `TODOMAPS_DB_URL=jdbc:postgresql://127.0.0.1:5432/todomaps`
-- SMTP host, port, user, password, and `TODOMAPS_MAIL_FROM`
-- Optional Google and GitHub client id/secret
+Create `/etc/todomaps/todomaps.env`:
+
+```bash
+sudo install -o root -g todomaps -m 640 /dev/null /etc/todomaps/todomaps.env
+sudo tee /etc/todomaps/todomaps.env >/dev/null <<'EOF'
+TODOMAPS_PUBLIC_URL=https://todomaps.org
+TODOMAPS_COOKIE_SECURE=true
+TODOMAPS_BIND=127.0.0.1
+TODOMAPS_PORT=8080
+TODOMAPS_DB_URL=jdbc:postgresql://127.0.0.1:5432/todomaps
+TODOMAPS_DB_USER=todomaps
+TODOMAPS_DB_PASSWORD=replace-me
+TODOMAPS_SMTP_HOST=smtp.example.com
+TODOMAPS_SMTP_PORT=587
+TODOMAPS_SMTP_USER=replace-me
+TODOMAPS_SMTP_PASSWORD=replace-me
+TODOMAPS_SMTP_AUTH=true
+TODOMAPS_SMTP_STARTTLS=true
+TODOMAPS_MAIL_FROM=todomaps@todomaps.org
+TODOMAPS_GOOGLE_CLIENT_ID=
+TODOMAPS_GOOGLE_CLIENT_SECRET=
+TODOMAPS_GITHUB_CLIENT_ID=
+TODOMAPS_GITHUB_CLIENT_SECRET=
+EOF
+```
+
+Edit the file and put in the real database password, SMTP settings, and optional OAuth credentials:
+
+```bash
+sudoedit /etc/todomaps/todomaps.env
+```
 
 OAuth callback URLs:
 
@@ -47,9 +92,8 @@ GitHub needs the `user:email` scope so a private primary email can still be read
 
 ## systemd
 
-`/etc/systemd/system/todomaps.service`:
-
-```ini
+```bash
+sudo tee /etc/systemd/system/todomaps.service >/dev/null <<'EOF'
 [Unit]
 Description=todomaps backend
 After=network.target postgresql.service
@@ -64,33 +108,29 @@ SuccessExitStatus=143
 
 [Install]
 WantedBy=multi-user.target
-```
-
-```bash
+EOF
 sudo systemctl daemon-reload
-sudo systemctl enable --now todomaps
+sudo systemctl enable todomaps
+echo 'deploy ALL=NOPASSWD: /bin/systemctl restart todomaps' | sudo tee /etc/sudoers.d/todomaps
+sudo chmod 440 /etc/sudoers.d/todomaps
 ```
 
-Allow `deploy` to restart only this service:
+The first jar arrives with the GitHub deploy. Until then the service stays stopped. After the first successful backend deploy:
 
 ```bash
-echo 'deploy ALL=NOPASSWD: /bin/systemctl restart todomaps' | sudo tee /etc/sudoers.d/todomaps
+sudo systemctl start todomaps
+sudo systemctl --no-pager --full status todomaps
+curl -fsS http://127.0.0.1:8080/api/health
 ```
 
 ## nginx
 
-`/etc/nginx/sites-available/todomaps.org`:
+Inside the existing `server` block that listens on 443 for `todomaps.org`, keep the certbot `ssl_certificate` lines and the current `root`. Insert this block immediately above the existing `location /` and remove any older `/api/`, `/oauth2/`, or `/login/` locations so each path is defined once:
 
 ```nginx
-server {
-    listen 80;
-    server_name todomaps.org www.todomaps.org;
-
-    root /var/www/todomaps.org;
-    index index.html;
-
     location /api/ {
         proxy_pass http://127.0.0.1:8080;
+        proxy_http_version 1.1;
         proxy_set_header Host $host;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
@@ -98,6 +138,7 @@ server {
 
     location /oauth2/ {
         proxy_pass http://127.0.0.1:8080;
+        proxy_http_version 1.1;
         proxy_set_header Host $host;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
@@ -105,25 +146,53 @@ server {
 
     location /login/ {
         proxy_pass http://127.0.0.1:8080;
+        proxy_http_version 1.1;
         proxy_set_header Host $host;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
     }
 
+    location /mcp {
+        proxy_pass http://127.0.0.1:8080;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header Authorization $http_authorization;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Connection "";
+        proxy_buffering off;
+        proxy_read_timeout 3600s;
+    }
+
+    location /p/ {
+        try_files $uri /index.html;
+    }
+```
+
+The existing `location /` must still fall back to the app, so a published URL survives a reload:
+
+```nginx
     location / {
         try_files $uri $uri/ /index.html;
     }
-}
 ```
+
+If port 80 for this site only redirects to HTTPS, leave that redirect server as certbot wrote it. Then:
 
 ```bash
-sudo ln -s /etc/nginx/sites-available/todomaps.org /etc/nginx/sites-enabled/
 sudo nginx -t
 sudo systemctl reload nginx
-sudo certbot --nginx -d todomaps.org -d www.todomaps.org
 ```
 
-The backend listens on localhost only. nginx terminates TLS and forwards `/api`, `/oauth2`, and `/login`.
+Check the live routes after the frontend and backend are deployed:
+
+```bash
+curl -fsSI https://todomaps.org/
+curl -fsS https://todomaps.org/api/health
+curl -sS -o /dev/null -w "%{http_code}\n" https://todomaps.org/mcp
+```
+
+`/mcp` without a bearer token returns `401`.
 
 ## GitHub secrets
 
@@ -138,6 +207,12 @@ The backend listens on localhost only. nginx terminates TLS and forwards `/api`,
 
 Until `DEPLOY_BACKEND_PATH` is set, a push to `main` still publishes the frontend and leaves the backend untouched.
 
+The `deploy` user needs write access to the frontend directory and to `/opt/todomaps`. If the static site is currently owned by another user, keep that directory writable by `deploy`:
+
+```bash
+sudo chown -R deploy:deploy /var/www/todomaps.org /opt/todomaps
+```
+
 ## Local run
 
 ```bash
@@ -145,3 +220,5 @@ docker compose up --build
 ```
 
 Then open `http://localhost:5173`. Mailpit is at `http://localhost:8025`. Sign in with the magic link from that inbox. Google and GitHub stay hidden until their client id and secret are set.
+
+Create an API token in Account, then point an MCP client at `http://localhost:8080/mcp` with `Authorization: Bearer <token>`. The same endpoint is `https://todomaps.org/mcp` in production.

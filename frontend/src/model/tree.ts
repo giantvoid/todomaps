@@ -113,6 +113,7 @@ export function cloneMap(map: MindMap): MindMap {
     createdAt: map.createdAt,
     updatedAt: map.updatedAt,
     ...(map.version === undefined ? {} : { version: map.version }),
+    ...(map.publishSlug ? { publishSlug: map.publishSlug } : {}),
   };
 }
 

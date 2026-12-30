@@ -41,6 +41,11 @@ public class MapDocument {
     @Column(nullable = false)
     private Instant updatedAt;
 
+    @Column(unique = true)
+    private String publishSlug;
+
+    private Instant publishedAt;
+
     protected MapDocument() {
     }
 
@@ -108,5 +113,23 @@ public class MapDocument {
         this.document = document;
         this.version = this.version + 1;
         this.updatedAt = updatedAt;
+    }
+
+    public String getPublishSlug() {
+        return publishSlug;
+    }
+
+    public Instant getPublishedAt() {
+        return publishedAt;
+    }
+
+    public void publish(String slug, Instant publishedAt) {
+        this.publishSlug = slug;
+        this.publishedAt = publishedAt;
+    }
+
+    public void unpublish() {
+        this.publishSlug = null;
+        this.publishedAt = null;
     }
 }

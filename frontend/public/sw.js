@@ -1,4 +1,4 @@
-const CACHE = "todomaps-m2-v1";
+const CACHE = "todomaps-m3-v1";
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -20,7 +20,13 @@ self.addEventListener("fetch", (event) => {
   const request = event.request;
   if (request.method !== "GET") return;
   const url = new URL(request.url);
-  if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/oauth2/") || url.pathname.startsWith("/login/")) {
+  if (
+    url.pathname.startsWith("/api/") ||
+    url.pathname.startsWith("/oauth2/") ||
+    url.pathname.startsWith("/login/") ||
+    url.pathname.startsWith("/mcp") ||
+    url.pathname.startsWith("/p/")
+  ) {
     return;
   }
   event.respondWith(

@@ -12,6 +12,11 @@
     <div id="app">
       <header id="toolbar">
         <div class="brand">todomaps</div>
+        <div id="public-bar" hidden>
+          <strong id="public-title">Published map</strong>
+          <span id="public-status">Read-only</span>
+          <button type="button" id="public-fit">Fit</button>
+        </div>
         <label class="sr-only" for="map-select">Map</label>
         <select id="map-select" title="Switch map"></select>
         <button type="button" id="map-add" title="New map">+</button>
@@ -25,6 +30,7 @@
         <button type="button" id="export-json" title="Export JSON">JSON</button>
         <button type="button" id="export-md" title="Export Markdown">MD</button>
         <button type="button" id="import-file" title="Import JSON or Markdown">Import</button>
+        <button type="button" id="publish-btn" title="Publish this map">Publish</button>
         <button type="button" id="account-btn" title="Account and sync">Account</button>
         <span id="sync-status" title="Sync status">Local</span>
         <button type="button" id="help-btn" title="Help">?</button>
@@ -57,8 +63,31 @@
               <button type="button" id="account-logout">Sign out</button>
               <button type="button" id="account-delete">Delete account</button>
             </div>
+            <h2>API tokens</h2>
+            <p>Tokens authenticate the MCP server at <code>/mcp</code>. The secret is shown once.</p>
+            <form id="token-form" class="row">
+              <label class="sr-only" for="token-name">Token name</label>
+              <input id="token-name" type="text" maxlength="80" placeholder="Token name" />
+              <button type="submit">Create token</button>
+            </form>
+            <p id="token-secret" hidden></p>
+            <ul id="token-list"></ul>
           </div>
           <button type="button" id="account-close">Close</button>
+        </div>
+      </div>
+      <div id="publish" hidden>
+        <div class="panel">
+          <h1>Publish</h1>
+          <p id="publish-text">A published map gets a stable read-only link. Anyone with the link sees the current map.</p>
+          <p id="publish-url" hidden></p>
+          <div class="row">
+            <button type="button" id="publish-create">Publish</button>
+            <button type="button" id="publish-copy" hidden>Copy link</button>
+            <button type="button" id="publish-open" hidden>Open</button>
+            <button type="button" id="publish-retract" hidden>Retract</button>
+          </div>
+          <button type="button" id="publish-close">Close</button>
         </div>
       </div>
       <div id="conflict" hidden>

@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.todomaps.auth.CurrentUser;
+import org.todomaps.config.TodomapsProperties;
 import org.todomaps.map.MapDtos;
 import org.todomaps.map.MapService;
 
@@ -23,10 +24,12 @@ public class MapController {
 
     private final MapService maps;
     private final CurrentUser currentUser;
+    private final TodomapsProperties properties;
 
-    public MapController(MapService maps, CurrentUser currentUser) {
+    public MapController(MapService maps, CurrentUser currentUser, TodomapsProperties properties) {
         this.maps = maps;
         this.currentUser = currentUser;
+        this.properties = properties;
     }
 
     @GetMapping
@@ -59,5 +62,16 @@ public class MapController {
     @PostMapping("/import")
     public List<MapDtos.MapResponse> importMaps(@Valid @RequestBody MapDtos.ImportRequest request) {
         return maps.importMaps(currentUser.require(), request);
+    }
+
+    @PostMapping("/{id}/publish")
+    public MapDtos.PublishResponse publish(@PathVariable UUID id) {
+        return maps.publish(currentUser.require(), id, properties.publicUrl());
+    }
+
+    @DeleteMapping("/{id}/publish")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void unpublish(@PathVariable UUID id) {
+        maps.unpublish(currentUser.require(), id);
     }
 }

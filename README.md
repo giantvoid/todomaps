@@ -23,6 +23,8 @@ Every node without children is a to-do. As soon as it has children it becomes a 
 - Optional sign-in with magic link, Google, or GitHub
 - Sync with per-map versions and a conflict choice
 - Account export and account deletion
+- Publish a map at a stable read-only link `/p/<slug>`, and retract it
+- Personal API tokens and an MCP server at `/mcp`
 
 ## Develop
 
@@ -30,7 +32,7 @@ Every node without children is a to-do. As soon as it has children it becomes a 
 docker compose up --build
 ```
 
-Open `http://localhost:5173`. API docs: `http://localhost:8080/api/docs`. Mailpit: `http://localhost:8025`.
+Open `http://localhost:5173`. API docs: `http://localhost:8080/api/docs`. Mailpit: `http://localhost:8025`. MCP: `http://localhost:8080/mcp` with a bearer token from Account.
 
 Frontend only:
 
