@@ -1,8 +1,22 @@
-const CACHE = "todomaps-m3-v1";
+const CACHE = "todomaps-m4-v1";
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE).then((cache) => cache.addAll(["/", "/index.html", "/favicon.svg"])),
+    caches.open(CACHE).then((cache) =>
+      cache.addAll([
+        "/",
+        "/index.html",
+        "/app",
+        "/app.html",
+        "/help",
+        "/help.html",
+        "/impressum",
+        "/impressum.html",
+        "/datenschutz",
+        "/datenschutz.html",
+        "/favicon.svg",
+      ]),
+    ),
   );
   self.skipWaiting();
 });

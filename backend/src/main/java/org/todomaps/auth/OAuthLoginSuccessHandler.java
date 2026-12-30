@@ -32,6 +32,6 @@ public class OAuthLoginSuccessHandler implements AuthenticationSuccessHandler {
         UUID userId = UUID.fromString(String.valueOf(oauthUser.getAttribute("userId")));
         UserAccount user = accounts.require(userId);
         sessionLogin.login(user, request, response);
-        response.sendRedirect(properties.publicUrl() + "/");
+        response.sendRedirect(properties.publicUrl() + "/app");
     }
 }

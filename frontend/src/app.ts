@@ -26,6 +26,7 @@ import { mapToMarkdown, markdownToMap } from "./io/markdown";
 import { migratePocStorage, readPocLocalStorage } from "./io/migrate";
 import { measureNode } from "./render/measure";
 import { MapView } from "./render/view";
+import { visibleKey, visibleNodeIds } from "./render/visible";
 import { MapStore } from "./storage/db";
 import {
   downloadAccountExport,
@@ -95,6 +96,8 @@ export class App {
     | { kind: "node"; id: string; x: number; y: number; moved: boolean }
     | null = null;
   private pinch: { dist: number; zoom: number } | null = null;
+  private visibleStamp = "";
+  private visibleTimer = 0;
 
   constructor() {
     this.view = new MapView($("canvas") as unknown as SVGSVGElement);
@@ -105,6 +108,7 @@ export class App {
     await this.bootstrap();
     this.render();
     this.fit();
+    $("canvas").classList.add("ready");
     $("canvas").focus();
     if ("serviceWorker" in navigator && import.meta.env.PROD) {
       void navigator.serviceWorker.register("/sw.js");
@@ -315,8 +319,21 @@ export class App {
       panX: this.camera.panX,
       panY: this.camera.panY,
       zoom: this.camera.zoom,
+      visibleIds: this.currentVisible(),
     });
+    this.visibleStamp = visibleKey(this.currentVisible());
     if (this.editing) this.positionEditor();
+  }
+
+  private currentVisible(): Set<string> | undefined {
+    if (!this.layout) return undefined;
+    const rect = $("canvas").getBoundingClientRect();
+    return visibleNodeIds(this.layout, this.camera.panX, this.camera.panY, this.camera.zoom, rect.width, rect.height);
+  }
+
+  private refreshVisible(): void {
+    const next = visibleKey(this.currentVisible());
+    if (next !== this.visibleStamp) this.render();
   }
 
   private fit(): void {
@@ -333,6 +350,7 @@ export class App {
     this.camera.panX = rect.width / 2 - cx * zoom;
     this.camera.panY = rect.height / 2 - cy * zoom + 12;
     this.view.setTransform(this.camera.panX, this.camera.panY, this.camera.zoom);
+    this.refreshVisible();
   }
 
   private nodeFromEvent(target: EventTarget | null): string | null {
@@ -440,6 +458,8 @@ export class App {
     this.camera.panX = cx - wx * next;
     this.camera.panY = cy - wy * next;
     this.view.setTransform(this.camera.panX, this.camera.panY, this.camera.zoom);
+    window.clearTimeout(this.visibleTimer);
+    this.visibleTimer = window.setTimeout(() => this.refreshVisible(), 80);
     if (this.editing) this.positionEditor();
   }
 
@@ -465,6 +485,8 @@ export class App {
       const dist = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
       this.camera.zoom = Math.min(2.4, Math.max(0.3, this.pinch.zoom * (dist / this.pinch.dist)));
       this.view.setTransform(this.camera.panX, this.camera.panY, this.camera.zoom);
+      window.clearTimeout(this.visibleTimer);
+      this.visibleTimer = window.setTimeout(() => this.refreshVisible(), 80);
     }
   }
 

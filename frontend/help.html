@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="description" content="How to use todomaps: keyboard, maps, sync, publish, and MCP." />
+    <title>Help · todomaps</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/src/site.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="brand" href="/">todomaps</a>
+      <nav aria-label="Site">
+        <a href="/app">Open maps</a>
+        <a href="/impressum">Impressum</a>
+        <a href="/datenschutz">Datenschutz</a>
+      </nav>
+    </header>
+    <main>
+      <h1>Help</h1>
+      <p class="lead">todomaps is a mind map whose leaves are tasks. Open <a href="/app">the editor</a> to start. Maps stay in this browser until you sign in.</p>
+
+      <h2>Tasks and groups</h2>
+      <p>A node without children is a task and can be checked. As soon as it has children it becomes a group. A group is done when every nested task is done. Groups show progress, for example 3/7. Removing the last child turns a group back into an open task.</p>
+
+      <h2>Keyboard</h2>
+      <table>
+        <thead><tr><th>Key</th><th>Action</th></tr></thead>
+        <tbody>
+          <tr><td>Tab</td><td>Add a child</td></tr>
+          <tr><td>Enter</td><td>Add a sibling</td></tr>
+          <tr><td>Space</td><td>Toggle done</td></tr>
+          <tr><td>Type or F2</td><td>Rename the selected node</td></tr>
+          <tr><td>Arrows</td><td>Move the selection</td></tr>
+          <tr><td>Delete</td><td>Delete the selected node</td></tr>
+          <tr><td>Ctrl+Z / Ctrl+Y</td><td>Undo / redo</td></tr>
+          <tr><td>Ctrl+K</td><td>Search</td></tr>
+          <tr><td>+ / −</td><td>Collapse or expand</td></tr>
+          <tr><td>?</td><td>Open the short help in the editor</td></tr>
+        </tbody>
+      </table>
+
+      <h2>Mouse and touch</h2>
+      <p>Drag the canvas to pan. Scroll or pinch to zoom. Drag a node onto another node to reparent it. Click a checkbox to mark a task. Click the twisty to collapse a branch. Hide done hides completed branches.</p>
+
+      <h2>Maps, themes, files</h2>
+      <p>The top bar switches, creates, renames, and deletes maps. Each map keeps its own theme: Light, Dark, ASCII Light, ASCII Dark, Concrete, or Cyberpunk. JSON and Markdown export and import the current map.</p>
+
+      <h2>Account and sync</h2>
+      <p>Sign in with an email link, Google, or GitHub. The first sign-in uploads the maps from this browser. Later changes sync with a version check. If the same map changed on another device, you choose which copy to keep. Account export and account deletion are in the Account panel.</p>
+
+      <h2>Publish</h2>
+      <p>Publish gives the current map a stable read-only address under <code>/p/</code>. The page follows later edits. Retract removes that address. Publishing again creates a new link.</p>
+
+      <h2>API tokens and MCP</h2>
+      <p>Account can create a personal API token. The secret is shown once. An MCP client uses <code>/mcp</code> with <code>Authorization: Bearer</code> and that token. Tools can list maps, read a map, add a child, mark a task, publish, and retract.</p>
+    </main>
+    <footer class="site-footer">
+      <span>todomaps</span>
+      <nav aria-label="Legal">
+        <a href="/impressum">Impressum</a>
+        <a href="/datenschutz">Datenschutz</a>
+      </nav>
+    </footer>
+    <script type="module" src="/src/site.ts"></script>
+  </body>
+</html>
