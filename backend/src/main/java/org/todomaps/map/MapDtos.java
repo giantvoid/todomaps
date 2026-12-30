@@ -11,7 +11,8 @@ public final class MapDtos {
     private MapDtos() {
     }
 
-    public record MapSummary(UUID id, String title, String theme, long version, Instant updatedAt) {
+    public record MapSummary(
+            UUID id, String title, String theme, long version, Instant updatedAt, String publishSlug) {
     }
 
     public record MapResponse(
@@ -22,7 +23,15 @@ public final class MapDtos {
             long version,
             Object root,
             Instant createdAt,
-            Instant updatedAt) {
+            Instant updatedAt,
+            String publishSlug) {
+    }
+
+    public record PublishResponse(String slug, String url, Instant publishedAt) {
+    }
+
+    public record PublicMapResponse(
+            String slug, String title, String theme, boolean hideDone, long version, Object root, Instant updatedAt) {
     }
 
     public record MapWriteRequest(

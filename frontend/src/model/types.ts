@@ -23,6 +23,7 @@ export interface MindMap {
   createdAt: string;
   updatedAt: string;
   version?: number | undefined;
+  publishSlug?: string | null | undefined;
 }
 
 export interface MapSummary {

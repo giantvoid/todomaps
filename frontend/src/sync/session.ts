@@ -97,6 +97,7 @@ export function mergeRemote(local: MindMap, remote: MindMap): { map: MindMap; co
           ...local,
           updatedAt: remote.updatedAt,
           ...(remote.version === undefined ? {} : { version: remote.version }),
+          ...(remote.publishSlug ? { publishSlug: remote.publishSlug } : {}),
         },
         conflict: false,
       };
@@ -104,13 +105,26 @@ export function mergeRemote(local: MindMap, remote: MindMap): { map: MindMap; co
     return { map: local, conflict: true };
   }
   if (remote.version != null && local.version === remote.version) {
-    return { map: sameContent(local, remote) ? remote : local, conflict: !sameContent(local, remote) };
+    if (sameContent(local, remote)) return { map: remote, conflict: false };
+    return {
+      map: {
+        ...local,
+        ...(remote.publishSlug ? { publishSlug: remote.publishSlug } : {}),
+      },
+      conflict: true,
+    };
   }
   if (remote.version != null && local.version < remote.version && sameContent(local, remote)) {
     return { map: remote, conflict: false };
   }
   if (remote.version != null && local.version < remote.version) {
-    return { map: local, conflict: true };
+    return {
+      map: {
+        ...local,
+        ...(remote.publishSlug ? { publishSlug: remote.publishSlug } : {}),
+      },
+      conflict: true,
+    };
   }
   return { map: local, conflict: false };
 }

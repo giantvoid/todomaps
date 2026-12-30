@@ -24,6 +24,7 @@ export function remoteToMap(remote: RemoteMap): MindMap {
     createdAt: remote.createdAt,
     updatedAt: remote.updatedAt,
     version: remote.version,
+    ...(remote.publishSlug ? { publishSlug: remote.publishSlug } : {}),
   };
 }
 

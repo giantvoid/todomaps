@@ -16,6 +16,36 @@ export interface RemoteMap {
   root: unknown;
   createdAt: string;
   updatedAt: string;
+  publishSlug?: string | null;
+}
+
+export interface PublicMap {
+  slug: string;
+  title: string;
+  theme: string;
+  hideDone: boolean;
+  version: number;
+  root: unknown;
+  updatedAt: string;
+}
+
+export interface PublishResponse {
+  slug: string;
+  url: string;
+  publishedAt: string;
+}
+
+export interface TokenView {
+  id: string;
+  name: string;
+  prefix: string;
+  createdAt: string;
+  lastUsedAt: string | null;
+}
+
+export interface CreatedToken {
+  token: TokenView;
+  secret: string;
 }
 
 function csrfToken(): string {
@@ -130,4 +160,42 @@ export async function exportAccount(): Promise<unknown> {
 export async function deleteAccount(): Promise<void> {
   const response = await request("/api/account", { method: "DELETE" });
   if (!response.ok) throw new Error("Could not delete the account");
+}
+
+export async function publishRemoteMap(id: string): Promise<PublishResponse> {
+  const response = await request(`/api/maps/${id}/publish`, { method: "POST" });
+  if (!response.ok) throw new Error("Could not publish the map");
+  return (await response.json()) as PublishResponse;
+}
+
+export async function unpublishRemoteMap(id: string): Promise<void> {
+  const response = await request(`/api/maps/${id}/publish`, { method: "DELETE" });
+  if (!response.ok) throw new Error("Could not retract the map");
+}
+
+export async function fetchPublicMap(slug: string): Promise<PublicMap | null> {
+  const response = await fetch(`/api/public/maps/${encodeURIComponent(slug)}`);
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error("Could not load the published map");
+  return (await response.json()) as PublicMap;
+}
+
+export async function listTokens(): Promise<TokenView[]> {
+  const response = await request("/api/tokens");
+  if (!response.ok) throw new Error("Could not load API tokens");
+  return (await response.json()) as TokenView[];
+}
+
+export async function createToken(name: string): Promise<CreatedToken> {
+  const response = await request("/api/tokens", {
+    method: "POST",
+    body: JSON.stringify({ name }),
+  });
+  if (!response.ok) throw new Error("Could not create the API token");
+  return (await response.json()) as CreatedToken;
+}
+
+export async function revokeToken(id: string): Promise<void> {
+  const response = await request(`/api/tokens/${id}`, { method: "DELETE" });
+  if (!response.ok) throw new Error("Could not revoke the API token");
 }

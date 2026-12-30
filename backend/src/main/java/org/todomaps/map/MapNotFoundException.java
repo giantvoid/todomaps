@@ -4,6 +4,6 @@ import java.util.UUID;
 
 public class MapNotFoundException extends RuntimeException {
     public MapNotFoundException(UUID id) {
-        super("Map not found: " + id);
+        super(id == null ? "Map not found" : "Map not found: " + id);
     }
 }

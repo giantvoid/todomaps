@@ -22,8 +22,10 @@ describe("sync maps", () => {
       root: local.root,
       createdAt: local.createdAt,
       updatedAt: local.updatedAt,
+      publishSlug: "abcd2345efgh",
     });
     expect(remote.version).toBe(3);
+    expect(remote.publishSlug).toBe("abcd2345efgh");
     expect(sameContent(local, remote)).toBe(true);
     remote.title = "Other";
     expect(sameContent(local, remote)).toBe(false);

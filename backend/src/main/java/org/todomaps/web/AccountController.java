@@ -16,6 +16,7 @@ import org.todomaps.account.LoginIdentityRepository;
 import org.todomaps.auth.CurrentUser;
 import org.todomaps.map.MapDtos;
 import org.todomaps.map.MapService;
+import org.todomaps.token.ApiTokenService;
 
 @RestController
 @RequestMapping("/api/account")
@@ -25,16 +26,19 @@ public class AccountController {
     private final AccountService accounts;
     private final MapService maps;
     private final LoginIdentityRepository identities;
+    private final ApiTokenService tokens;
 
     public AccountController(
             CurrentUser currentUser,
             AccountService accounts,
             MapService maps,
-            LoginIdentityRepository identities) {
+            LoginIdentityRepository identities,
+            ApiTokenService tokens) {
         this.currentUser = currentUser;
         this.accounts = accounts;
         this.maps = maps;
         this.identities = identities;
+        this.tokens = tokens;
     }
 
     @GetMapping("/export")
@@ -50,7 +54,8 @@ public class AccountController {
                         "plan", user.getPlan().name(),
                         "createdAt", user.getCreatedAt().toString(),
                         "loginMethods", providers),
-                "maps", exportedMaps);
+                "maps", exportedMaps,
+                "tokens", tokens.list(user));
     }
 
     @DeleteMapping

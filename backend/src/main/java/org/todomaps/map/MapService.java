@@ -28,7 +28,13 @@ public class MapService {
     public List<MapDtos.MapSummary> list(UserAccount user) {
         entitlements.require(user, Feature.MAPS);
         return maps.findByUserIdOrderByUpdatedAtDesc(user.getId()).stream()
-                .map(map -> new MapDtos.MapSummary(map.getId(), map.getTitle(), map.getTheme(), map.getVersion(), map.getUpdatedAt()))
+                .map(map -> new MapDtos.MapSummary(
+                        map.getId(),
+                        map.getTitle(),
+                        map.getTheme(),
+                        map.getVersion(),
+                        map.getUpdatedAt(),
+                        map.getPublishSlug()))
                 .toList();
     }
 
@@ -101,6 +107,44 @@ public class MapService {
         return maps.findByUserIdOrderByUpdatedAtDesc(user.getId()).stream().map(this::toResponse).toList();
     }
 
+    @Transactional
+    public MapDtos.PublishResponse publish(UserAccount user, UUID id, String publicUrl) {
+        entitlements.require(user, Feature.PUBLISH);
+        MapDocument map = requireOwned(user, id);
+        if (map.getPublishSlug() == null) {
+            map.publish(newSlug(), Instant.now());
+        }
+        return new MapDtos.PublishResponse(map.getPublishSlug(), publicUrl + "/p/" + map.getPublishSlug(), map.getPublishedAt());
+    }
+
+    @Transactional
+    public void unpublish(UserAccount user, UUID id) {
+        entitlements.require(user, Feature.PUBLISH);
+        MapDocument map = requireOwned(user, id);
+        map.unpublish();
+    }
+
+    @Transactional(readOnly = true)
+    public MapDtos.PublicMapResponse getPublished(String slug) {
+        MapDocument map = maps.findByPublishSlug(slug).orElseThrow(() -> new MapNotFoundException(null));
+        return new MapDtos.PublicMapResponse(
+                map.getPublishSlug(),
+                map.getTitle(),
+                map.getTheme(),
+                map.isHideDone(),
+                map.getVersion(),
+                readRoot(map.getDocument()),
+                map.getUpdatedAt());
+    }
+
+    @Transactional
+    public MapDtos.MapResponse replaceDocument(UserAccount user, UUID id, String title, String documentJson) {
+        entitlements.require(user, Feature.SYNC);
+        MapDocument map = requireOwned(user, id);
+        map.replace(title, map.getTheme(), map.isHideDone(), documentJson, Instant.now());
+        return toResponse(map);
+    }
+
     private MapDocument requireOwned(UserAccount user, UUID id) {
         return maps.findByIdAndUserId(id, user.getId()).orElseThrow(() -> new MapNotFoundException(id));
     }
@@ -114,7 +158,23 @@ public class MapService {
                 map.getVersion(),
                 readRoot(map.getDocument()),
                 map.getCreatedAt(),
-                map.getUpdatedAt());
+                map.getUpdatedAt(),
+                map.getPublishSlug());
+    }
+
+    private String newSlug() {
+        final String alphabet = "abcdefghijkmnopqrstuvwxyz23456789";
+        java.security.SecureRandom random = new java.security.SecureRandom();
+        for (int attempt = 0; attempt < 8; attempt++) {
+            StringBuilder slug = new StringBuilder(12);
+            for (int i = 0; i < 12; i++) {
+                slug.append(alphabet.charAt(random.nextInt(alphabet.length())));
+            }
+            if (maps.findByPublishSlug(slug.toString()).isEmpty()) {
+                return slug.toString();
+            }
+        }
+        throw new IllegalStateException("Could not allocate a publish slug");
     }
 
     private String writeRoot(Object root) {

@@ -60,9 +60,12 @@ html, body, #app {
 #toolbar select,
 #help-close,
 #account-close,
+#publish-close,
 #account button,
+#publish button,
 #conflict button,
 #magic-email,
+#token-name,
 #search-input {
   font: inherit;
   color: var(--fg);
@@ -184,7 +187,7 @@ html, body, #app {
   min-width: 4.5em;
 }
 
-#search, #help, #account, #conflict {
+#search, #help, #account, #publish, #conflict {
   position: absolute;
   inset: 0;
   z-index: 10;
@@ -194,7 +197,38 @@ html, body, #app {
   padding-top: 72px;
 }
 
-#search[hidden], #help[hidden], #account[hidden], #conflict[hidden], #node-editor[hidden] { display: none !important; }
+#search[hidden], #help[hidden], #account[hidden], #publish[hidden], #conflict[hidden], #node-editor[hidden], #public-bar[hidden], #publish-url[hidden], #token-secret[hidden] { display: none !important; }
+
+#public-bar {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+}
+#public-status { color: var(--muted); font-size: 13px; }
+body.public-map #toolbar > :not(#public-bar) { display: none; }
+body.public-map #hint,
+body.public-map #node-editor { display: none; }
+body.public-map .checkbox,
+body.public-map .checkmark { pointer-events: none; }
+#publish-url, #token-secret {
+  word-break: break-all;
+  color: var(--fg);
+}
+#token-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+#token-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: center;
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+}
+.panel h2 { margin: 16px 0 8px; font-size: 15px; }
 
 #search { align-items: flex-start; }
 #search-input { width: min(480px, calc(100% - 32px)); }

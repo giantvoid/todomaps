@@ -42,7 +42,15 @@ import {
   uploadLocalMaps,
 } from "./sync/session";
 import { ensureMapUuid } from "./sync/maps";
-import type { MeResponse } from "./sync/api";
+import {
+  createToken,
+  listTokens,
+  publishRemoteMap,
+  revokeToken,
+  unpublishRemoteMap,
+  type MeResponse,
+  type TokenView,
+} from "./sync/api";
 import { applyTheme, THEMES, themeList } from "./themes/themes";
 
 interface Camera {
@@ -153,6 +161,15 @@ export class App {
     $("export-md").addEventListener("click", () => this.exportMarkdown());
     $("import-file").addEventListener("click", () => ($("file-input") as HTMLInputElement).click());
     $("file-input").addEventListener("change", (event) => void this.importFile(event));
+    $("publish-btn").addEventListener("click", () => this.togglePublish(true));
+    $("publish-close").addEventListener("click", () => this.togglePublish(false));
+    $("publish").addEventListener("click", (event) => {
+      if (event.target === $("publish")) this.togglePublish(false);
+    });
+    $("publish-create").addEventListener("click", () => void this.publishCurrent());
+    $("publish-copy").addEventListener("click", () => void this.copyPublishUrl());
+    $("publish-open").addEventListener("click", () => this.openPublishUrl());
+    $("publish-retract").addEventListener("click", () => void this.retractCurrent());
     $("account-btn").addEventListener("click", () => this.toggleAccount(true));
     $("account-close").addEventListener("click", () => this.toggleAccount(false));
     $("account").addEventListener("click", (event) => {
@@ -165,6 +182,10 @@ export class App {
     $("account-logout").addEventListener("click", () => void this.logoutAccount());
     $("account-export").addEventListener("click", () => void this.exportAccountData());
     $("account-delete").addEventListener("click", () => void this.deleteSignedInAccount());
+    $("token-form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      void this.createApiToken();
+    });
     $("conflict-local").addEventListener("click", () => void this.resolveConflict("local"));
     $("conflict-server").addEventListener("click", () => void this.resolveConflict("server"));
     $("help-btn").addEventListener("click", () => this.toggleHelp(true));
@@ -462,6 +483,10 @@ export class App {
     }
     if (!$("account").hidden) {
       if (event.key === "Escape") this.toggleAccount(false);
+      return;
+    }
+    if (!$("publish").hidden) {
+      if (event.key === "Escape") this.togglePublish(false);
       return;
     }
     if (!$("conflict").hidden) return;
@@ -784,8 +809,123 @@ export class App {
 
   private toggleAccount(open: boolean): void {
     $("account").hidden = !open;
-    if (open) this.renderAccount();
+    if (open) {
+      this.renderAccount();
+      if (this.session?.authenticated) void this.refreshTokens();
+    } else $("canvas").focus();
+  }
+
+  private togglePublish(open: boolean): void {
+    $("publish").hidden = !open;
+    if (open) this.renderPublish();
     else $("canvas").focus();
+  }
+
+  private publishUrl(): string | null {
+    const slug = this.map?.publishSlug;
+    return slug ? `${location.origin}/p/${slug}` : null;
+  }
+
+  private renderPublish(): void {
+    const signedIn = Boolean(this.session?.authenticated);
+    const url = this.publishUrl();
+    $("publish-text").textContent = signedIn
+      ? "A published map gets a stable read-only link. Anyone with the link sees the current map."
+      : "Sign in to publish this map.";
+    const urlNode = $("publish-url");
+    urlNode.hidden = !url;
+    urlNode.textContent = url ?? "";
+    ($("publish-create") as HTMLButtonElement).hidden = Boolean(url) || !signedIn;
+    ($("publish-copy") as HTMLButtonElement).hidden = !url;
+    ($("publish-open") as HTMLButtonElement).hidden = !url;
+    ($("publish-retract") as HTMLButtonElement).hidden = !url;
+  }
+
+  private async publishCurrent(): Promise<void> {
+    if (!this.map || !this.session?.authenticated) {
+      this.toggleAccount(true);
+      return;
+    }
+    $("publish-text").textContent = "Publishing…";
+    try {
+      await this.persist();
+      await this.syncCurrentMap();
+      const published = await publishRemoteMap(this.map.id);
+      this.map.publishSlug = published.slug;
+      await this.store.putMap(this.map);
+      this.renderPublish();
+    } catch {
+      $("publish-text").textContent = "Could not publish this map.";
+    }
+  }
+
+  private async retractCurrent(): Promise<void> {
+    if (!this.map?.publishSlug) return;
+    try {
+      await unpublishRemoteMap(this.map.id);
+      delete this.map.publishSlug;
+      await this.store.putMap(this.map);
+      this.renderPublish();
+    } catch {
+      $("publish-text").textContent = "Could not retract this map.";
+    }
+  }
+
+  private async copyPublishUrl(): Promise<void> {
+    const url = this.publishUrl();
+    if (!url) return;
+    await navigator.clipboard.writeText(url);
+    $("publish-text").textContent = "Link copied.";
+  }
+
+  private openPublishUrl(): void {
+    const url = this.publishUrl();
+    if (url) window.open(url, "_blank", "noopener");
+  }
+
+  private async refreshTokens(): Promise<void> {
+    const list = $("token-list");
+    list.replaceChildren();
+    try {
+      const tokens = await listTokens();
+      for (const token of tokens) list.append(this.tokenRow(token));
+    } catch {
+      const item = document.createElement("li");
+      item.textContent = "Could not load tokens.";
+      list.append(item);
+    }
+  }
+
+  private tokenRow(token: TokenView): HTMLLIElement {
+    const item = document.createElement("li");
+    const label = document.createElement("span");
+    label.textContent = `${token.name} · ${token.prefix}…`;
+    const revoke = document.createElement("button");
+    revoke.type = "button";
+    revoke.textContent = "Revoke";
+    revoke.addEventListener("click", () => void this.revokeApiToken(token.id));
+    item.append(label, revoke);
+    return item;
+  }
+
+  private async createApiToken(): Promise<void> {
+    const name = ($("token-name") as HTMLInputElement).value.trim() || "API token";
+    try {
+      const created = await createToken(name);
+      ($("token-name") as HTMLInputElement).value = "";
+      const secret = $("token-secret");
+      secret.hidden = false;
+      secret.textContent = `Copy this token now: ${created.secret}`;
+      await this.refreshTokens();
+    } catch {
+      $("token-secret").hidden = false;
+      $("token-secret").textContent = "Could not create the token.";
+    }
+  }
+
+  private async revokeApiToken(id: string): Promise<void> {
+    await revokeToken(id);
+    await this.refreshTokens();
   }
 
   private setSyncStatus(text: string): void {
@@ -912,6 +1052,8 @@ export class App {
     try {
       const saved = await pushMap(this.map);
       if (saved.version !== undefined) this.map.version = saved.version;
+      if (saved.publishSlug) this.map.publishSlug = saved.publishSlug;
+      else delete this.map.publishSlug;
       this.map.updatedAt = saved.updatedAt;
       await this.store.putMap(this.map);
       this.setSyncStatus("Synced");

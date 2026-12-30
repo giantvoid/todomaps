@@ -26,6 +26,7 @@ spring:
 
 server:
   port: ${TODOMAPS_PORT:8080}
+  address: ${TODOMAPS_BIND:0.0.0.0}
   servlet:
     session:
       cookie:
