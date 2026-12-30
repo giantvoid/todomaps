@@ -1,0 +1,38 @@
+import { isTodo, progressLabel } from "../model/tree";
+import type { MapNode } from "../model/types";
+import type { Size } from "../layout/layout";
+import type { ThemeDefinition } from "../themes/themes";
+
+const MAX_TEXT = 220;
+const MIN_WIDTH = 72;
+
+let canvas: HTMLCanvasElement | null = null;
+
+function context(): CanvasRenderingContext2D {
+  if (!canvas) canvas = document.createElement("canvas");
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Canvas unsupported");
+  return ctx;
+}
+
+export function measureNode(node: MapNode, theme: ThemeDefinition): Size {
+  const ctx = context();
+  const fontSize = theme.mono ? 13 : 14;
+  ctx.font = `${theme.mono ? 500 : 550} ${fontSize}px ${theme.fontFamily}`;
+  const text = node.text || " ";
+  const metrics = ctx.measureText(text);
+  const progress = progressLabel(node);
+  const groupChrome = node.children.length > 0 ? 28 : 0;
+  const todoChrome = isTodo(node) ? 28 : 0;
+  const progressChrome = progress ? ctx.measureText(progress).width + 16 : 0;
+  const extra = groupChrome + todoChrome + progressChrome + 20;
+  const width = Math.min(MAX_TEXT + extra, Math.max(MIN_WIDTH, Math.ceil(metrics.width) + extra));
+  const height = theme.mono ? 28 : 32;
+  return { width, height };
+}
+
+export function estimateMeasure(node: MapNode): Size {
+  const extra = isTodo(node) ? 44 : 28;
+  const width = Math.min(280, Math.max(72, node.text.length * 8 + extra));
+  return { width, height: 32 };
+}
