@@ -5,6 +5,7 @@ import type { ThemeDefinition } from "../themes/themes";
 
 const MAX_TEXT = 220;
 const MIN_WIDTH = 72;
+const cache = new Map<string, Size>();
 
 let canvas: HTMLCanvasElement | null = null;
 
@@ -16,19 +17,25 @@ function context(): CanvasRenderingContext2D {
 }
 
 export function measureNode(node: MapNode, theme: ThemeDefinition): Size {
+  const progress = progressLabel(node);
+  const key = `${theme.id}|${node.text}|${node.children.length}|${progress ?? ""}`;
+  const cached = cache.get(key);
+  if (cached) return cached;
   const ctx = context();
   const fontSize = theme.mono ? 13 : 14;
   ctx.font = `${theme.mono ? 500 : 550} ${fontSize}px ${theme.fontFamily}`;
   const text = node.text || " ";
   const metrics = ctx.measureText(text);
-  const progress = progressLabel(node);
   const groupChrome = node.children.length > 0 ? 28 : 0;
   const todoChrome = isTodo(node) ? 28 : 0;
   const progressChrome = progress ? ctx.measureText(progress).width + 16 : 0;
   const extra = groupChrome + todoChrome + progressChrome + 20;
   const width = Math.min(MAX_TEXT + extra, Math.max(MIN_WIDTH, Math.ceil(metrics.width) + extra));
   const height = theme.mono ? 28 : 32;
-  return { width, height };
+  const size = { width, height };
+  if (cache.size > 4000) cache.clear();
+  cache.set(key, size);
+  return size;
 }
 
 export function estimateMeasure(node: MapNode): Size {

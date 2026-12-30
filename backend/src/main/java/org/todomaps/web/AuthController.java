@@ -86,7 +86,7 @@ public class AuthController {
             @RequestParam String token, HttpServletRequest request, HttpServletResponse response) throws IOException {
         var user = magicLinks.consume(token);
         sessionLogin.login(user, request, response);
-        response.sendRedirect(properties.publicUrl() + "/");
+        response.sendRedirect(properties.publicUrl() + "/app");
     }
 
     @GetMapping("/entitlements")

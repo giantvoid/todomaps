@@ -12,6 +12,7 @@ export interface ViewState {
   panX: number;
   panY: number;
   zoom: number;
+  visibleIds?: Set<string> | undefined;
 }
 
 function el<K extends keyof SVGElementTagNameMap>(
@@ -55,8 +56,11 @@ export class MapView {
     this.nodeLayer.replaceChildren();
     this.svg.classList.toggle("ascii", theme.edge === "ascii");
     this.svg.classList.toggle("mono", theme.mono);
+    this.svg.classList.toggle("dense", layout.nodes.size > 400);
+    const visible = view.visibleIds;
 
     for (const edge of layout.edges) {
+      if (visible && !visible.has(edge.from) && !visible.has(edge.to)) continue;
       const path = el("path", {
         class: "edge",
         d: edgePath(layout, edge, theme.edge),
@@ -67,6 +71,14 @@ export class MapView {
     const draw = (node: MapNode) => {
       const box = layout.nodes.get(node.id);
       if (!box) return;
+      if (visible && !visible.has(node.id)) {
+        if (!node.collapsed) {
+          for (const child of node.children) {
+            if (layout.nodes.has(child.id)) draw(child);
+          }
+        }
+        return;
+      }
       const group = el("g", {
         class: [
           "node",

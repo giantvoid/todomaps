@@ -29,6 +29,19 @@ describe("layoutMap", () => {
     expect(layout.nodes.has(done.id)).toBe(false);
   });
 
+  it("lays out 2000 nodes quickly", () => {
+    const map = createEmptyMap("Root");
+    for (let branch = 0; branch < 20; branch += 1) {
+      const group = addChild(map.root, `Branch ${branch}`);
+      for (let i = 0; i < 99; i += 1) addChild(group, `Task ${branch}-${i}`);
+    }
+    const started = performance.now();
+    const layout = layoutMap(map.root, { hideDone: false, measure: estimateMeasure });
+    const elapsed = performance.now() - started;
+    expect(layout.nodes.size).toBe(2001);
+    expect(elapsed).toBeLessThan(50);
+  });
+
   it("does not layout children of a collapsed group", () => {
     const map = createEmptyMap("Root");
     const group = addChild(map.root, "Group");

@@ -4,6 +4,8 @@ Mind maps as to-do lists. Fast, keyboard-first, local-first.
 
 Live: [https://todomaps.org](https://todomaps.org)
 
+The editor is at `/app`. Help is at `/help`. Impressum and Datenschutz are at `/impressum` and `/datenschutz`.
+
 ![Light theme](docs/screenshots/light.png)
 ![ASCII Light theme](docs/screenshots/ascii-light.png)
 ![Cyberpunk theme](docs/screenshots/cyberpunk.png)
@@ -25,6 +27,7 @@ Every node without children is a to-do. As soon as it has children it becomes a 
 - Account export and account deletion
 - Publish a map at a stable read-only link `/p/<slug>`, and retract it
 - Personal API tokens and an MCP server at `/mcp`
+- Landing page, help, Impressum, and Datenschutz
 
 ## Develop
 
@@ -32,7 +35,7 @@ Every node without children is a to-do. As soon as it has children it becomes a 
 docker compose up --build
 ```
 
-Open `http://localhost:5173`. API docs: `http://localhost:8080/api/docs`. Mailpit: `http://localhost:8025`. MCP: `http://localhost:8080/mcp` with a bearer token from Account.
+Open `http://localhost:5173`. The editor is `http://localhost:5173/app`. API docs: `http://localhost:8080/api/docs`. Mailpit: `http://localhost:8025`. MCP: `http://localhost:8080/mcp` with a bearer token from Account.
 
 Frontend only:
 

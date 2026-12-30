@@ -49,7 +49,7 @@ public class McpConfiguration {
 
     @Bean
     McpSyncServer mcpServer(HttpServletStreamableServerTransportProvider transport, McpTools tools) {
-        var builder = McpServer.sync(transport).serverInfo("todomaps", "0.3.0");
+        var builder = McpServer.sync(transport).serverInfo("todomaps", "0.4.0");
         for (McpTools.ToolSpec spec : tools.specs()) {
             builder.toolCall(spec.tool(), (exchange, request) -> call(tools, exchange.transportContext(), request));
         }

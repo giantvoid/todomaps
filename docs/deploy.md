@@ -30,14 +30,45 @@ Open the printed file. The commands below assume it is `/etc/nginx/sites-availab
 
 Install only what is missing. nginx and certbot are already present.
 
+The user `deploy` already exists on this server. The homepage deploy uses that account. Do not create a second deploy user. The same SSH key that GitHub already uses for the homepage can be stored as `DEPLOY_SSH_KEY` for this repository.
+
 ```bash
 sudo apt update
 sudo apt install -y postgresql openjdk-21-jre-headless
 id todomaps >/dev/null 2>&1 || sudo adduser --system --group --home /opt/todomaps todomaps
-id deploy >/dev/null 2>&1 || sudo adduser --disabled-password --gecos "" deploy
+id deploy
 sudo mkdir -p /var/www/todomaps.org /opt/todomaps /etc/todomaps
 sudo chown deploy:deploy /var/www/todomaps.org /opt/todomaps
 ```
+
+## Document root
+
+The live static site may not use `/var/www/todomaps.org`. Its nginx `root` can point somewhere else, for example under `/home/andy/`. Print the current root of the `todomaps.org` server:
+
+```bash
+sudo nginx -T 2>/dev/null | awk '
+  $1=="#" && $2=="configuration" && $3=="file" { file=$4 }
+  /server_name/ && /todomaps\.org/ { in_site=1 }
+  in_site && $1=="root" { print file, $2 }
+  in_site && $1=="}" { in_site=0 }
+'
+```
+
+If that root is not `/var/www/todomaps.org`, copy the current files once, then point nginx at the new directory. Replace `/home/andy/todomaps.org` with the path the command printed, without the trailing semicolon.
+
+```bash
+sudo mkdir -p /var/www/todomaps.org
+sudo rsync -a /home/andy/todomaps.org/ /var/www/todomaps.org/
+sudo chown -R deploy:deploy /var/www/todomaps.org
+```
+
+In the existing `todomaps.org` server block, change only the `root` line:
+
+```nginx
+    root /var/www/todomaps.org;
+```
+
+Leave the certificate lines unchanged. After `nginx -t` and a reload, the old directory can stay in place until the new root has been checked.
 
 Create the database role and database if they do not exist yet. Replace `replace-me` with a long random password and keep it for the env file.
 
@@ -125,7 +156,7 @@ curl -fsS http://127.0.0.1:8080/api/health
 
 ## nginx
 
-Inside the existing `server` block that listens on 443 for `todomaps.org`, keep the certbot `ssl_certificate` lines and the current `root`. Insert this block immediately above the existing `location /` and remove any older `/api/`, `/oauth2/`, or `/login/` locations so each path is defined once:
+Inside the existing `server` block that listens on 443 for `todomaps.org`, keep the certbot `ssl_certificate` lines. Set `root` to `/var/www/todomaps.org` as described above. Insert this block immediately above the existing `location /` and remove any older `/api/`, `/oauth2/`, or `/login/` locations so each path is defined once:
 
 ```nginx
     location /api/ {
@@ -165,15 +196,15 @@ Inside the existing `server` block that listens on 443 for `todomaps.org`, keep 
     }
 
     location /p/ {
-        try_files $uri /index.html;
+        try_files /app.html =404;
     }
 ```
 
-The existing `location /` must still fall back to the app, so a published URL survives a reload:
+The existing `location /` must serve the landing page, the editor, help, and the legal pages. A request such as `/app` or `/impressum` maps to the matching `.html` file:
 
 ```nginx
     location / {
-        try_files $uri $uri/ /index.html;
+        try_files $uri $uri.html $uri/ /index.html;
     }
 ```
 
@@ -198,7 +229,7 @@ curl -sS -o /dev/null -w "%{http_code}\n" https://todomaps.org/mcp
 
 | Secret | Meaning |
 | --- | --- |
-| `DEPLOY_SSH_KEY` | Private key for user `deploy` |
+| `DEPLOY_SSH_KEY` | Private key for user `deploy`. The homepage already uses this user; the same key can be reused. |
 | `DEPLOY_HOST` | Server hostname or IP |
 | `DEPLOY_KNOWN_HOSTS` | Optional pinned host key line |
 | `DEPLOY_USER` | Optional, default `deploy` |
@@ -207,7 +238,7 @@ curl -sS -o /dev/null -w "%{http_code}\n" https://todomaps.org/mcp
 
 Until `DEPLOY_BACKEND_PATH` is set, a push to `main` still publishes the frontend and leaves the backend untouched.
 
-The `deploy` user needs write access to the frontend directory and to `/opt/todomaps`. If the static site is currently owned by another user, keep that directory writable by `deploy`:
+The existing `deploy` user needs write access to the frontend directory and to `/opt/todomaps`. If the static site is currently owned by another user, keep the new directory writable by `deploy`:
 
 ```bash
 sudo chown -R deploy:deploy /var/www/todomaps.org /opt/todomaps

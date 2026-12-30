@@ -13,7 +13,7 @@
 
   <groupId>org.todomaps</groupId>
   <artifactId>todomaps-backend</artifactId>
-  <version>0.3.0</version>
+  <version>0.4.0</version>
   <name>todomaps-backend</name>
   <description>todomaps API, login, sync, publish, and MCP</description>
 
