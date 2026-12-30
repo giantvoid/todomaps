@@ -94,7 +94,7 @@ TODOMAPS_PORT=8080
 TODOMAPS_DB_URL=jdbc:postgresql://127.0.0.1:5432/todomaps
 TODOMAPS_DB_USER=todomaps
 TODOMAPS_DB_PASSWORD=replace-me
-TODOMAPS_SMTP_HOST=smtp.example.com
+TODOMAPS_SMTP_HOST=smtp-relay.brevo.com
 TODOMAPS_SMTP_PORT=587
 TODOMAPS_SMTP_USER=replace-me
 TODOMAPS_SMTP_PASSWORD=replace-me
@@ -107,6 +107,10 @@ TODOMAPS_GITHUB_CLIENT_ID=
 TODOMAPS_GITHUB_CLIENT_SECRET=
 EOF
 ```
+
+Production mail goes through Brevo. Use host `smtp-relay.brevo.com`, port `587`, and STARTTLS. Put the Brevo SMTP login in `TODOMAPS_SMTP_USER` and an SMTP key in `TODOMAPS_SMTP_PASSWORD`. Do not use an API key, and do not commit either value.
+
+The sender address in `TODOMAPS_MAIL_FROM` must be verified in Brevo. Authenticate the domain `todomaps.org` in Brevo and publish the DKIM and DMARC records Brevo shows for that domain. Until the sender is verified and the domain is authenticated, Brevo can reject the login mail.
 
 Edit the file and put in the real database password, SMTP settings, and optional OAuth credentials:
 
