@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="description" content="Mind maps as to-do lists. Fast, local-first, keyboard-driven." />
+    <meta name="color-scheme" content="light dark" />
+    <title>todomaps</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  </head>
+  <body>
+    <div id="app">
+      <header id="toolbar">
+        <div class="brand">todomaps</div>
+        <label class="sr-only" for="map-select">Map</label>
+        <select id="map-select" title="Switch map"></select>
+        <button type="button" id="map-add" title="New map">+</button>
+        <button type="button" id="map-rename" title="Rename map">Rename</button>
+        <button type="button" id="map-delete" title="Delete map">Delete</button>
+        <span class="spacer"></span>
+        <label class="sr-only" for="theme-select">Theme</label>
+        <select id="theme-select" title="Theme"></select>
+        <button type="button" id="hide-done" title="Hide completed branches">Hide done</button>
+        <button type="button" id="fit-view" title="Fit map">Fit</button>
+        <button type="button" id="export-json" title="Export JSON">JSON</button>
+        <button type="button" id="export-md" title="Export Markdown">MD</button>
+        <button type="button" id="import-file" title="Import JSON or Markdown">Import</button>
+        <button type="button" id="help-btn" title="Help">?</button>
+        <input id="file-input" type="file" accept=".json,.md,.markdown,.txt,application/json,text/markdown,text/plain" hidden />
+      </header>
+      <svg id="canvas" tabindex="0" aria-label="Mind map"></svg>
+      <input id="node-editor" type="text" maxlength="200" autocomplete="off" spellcheck="false" />
+      <div id="hint">Tab child · Enter sibling · Space done · F2 rename · ? help</div>
+      <div id="search" hidden>
+        <input id="search-input" type="search" placeholder="Search nodes" />
+        <ul id="search-results"></ul>
+      </div>
+      <div id="help" hidden>
+        <div class="panel">
+          <h1>Keyboard</h1>
+          <dl>
+            <div><dt>Tab</dt><dd>Add child</dd></div>
+            <div><dt>Enter</dt><dd>Add sibling</dd></div>
+            <div><dt>Space</dt><dd>Toggle done</dd></div>
+            <div><dt>Type / F2</dt><dd>Rename</dd></div>
+            <div><dt>Arrows</dt><dd>Move selection</dd></div>
+            <div><dt>Delete</dt><dd>Delete node</dd></div>
+            <div><dt>Ctrl+Z / Ctrl+Y</dt><dd>Undo / redo</dd></div>
+            <div><dt>Ctrl+K</dt><dd>Search</dd></div>
+            <div><dt>?</dt><dd>This help</dd></div>
+            <div><dt>+ / −</dt><dd>Collapse or expand</dd></div>
+          </dl>
+          <p>Drag a node onto another to reparent. Drag the canvas to pan. Scroll to zoom.</p>
+          <button type="button" id="help-close">Close</button>
+        </div>
+      </div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
