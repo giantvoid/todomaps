@@ -1,0 +1,113 @@
+package org.todomaps;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.jayway.jsonpath.JsonPath;
+import org.springframework.mock.web.MockHttpSession;
+import java.util.concurrent.atomic.AtomicReference;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.mail.SimpleMailMessage;
+import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.postgresql.PostgreSQLContainer;
+
+@SpringBootTest(properties = "management.health.mail.enabled=false")
+@AutoConfigureMockMvc
+@Testcontainers
+class MapApiTest {
+
+    @Container
+    @ServiceConnection
+    static PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:16-alpine");
+
+    @Autowired
+    MockMvc mvc;
+
+    @MockitoBean
+    JavaMailSender mailSender;
+
+    @Test
+    void magicLinkLoginSyncConflictExportAndDelete() throws Exception {
+        AtomicReference<String> body = new AtomicReference<>();
+        doAnswer(invocation -> {
+            SimpleMailMessage message = invocation.getArgument(0);
+            body.set(message.getText());
+            return null;
+        }).when(mailSender).send(any(SimpleMailMessage.class));
+
+        mvc.perform(post("/api/auth/magic-link")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"andriy@example.com\"}"))
+                .andExpect(status().isAccepted());
+
+        String token = body.get().substring(body.get().indexOf("token=") + 6).trim();
+        MvcResult login = mvc.perform(get("/api/auth/magic").param("token", token))
+                .andExpect(status().is3xxRedirection())
+                .andReturn();
+        MockHttpSession session = (MockHttpSession) login.getRequest().getSession();
+
+        mvc.perform(get("/api/me").session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.authenticated").value(true))
+                .andExpect(jsonPath("$.email").value("andriy@example.com"));
+
+        String importJson = """
+                {"maps":[{"id":"11111111-1111-1111-1111-111111111111","title":"Inbox","theme":"light","hideDone":false,
+                "root":{"id":"root","text":"Inbox","done":false,"collapsed":false,"children":[]}}]}
+                """;
+        mvc.perform(post("/api/maps/import").session(session).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(importJson))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].title").value("Inbox"))
+                .andExpect(jsonPath("$[0].version").value(1));
+
+        String update = """
+                {"version":1,"title":"Inbox","theme":"dark","hideDone":false,
+                "root":{"id":"root","text":"Inbox","done":false,"collapsed":false,"children":[{"id":"a","text":"Task","done":false,"collapsed":false,"children":[]}]}}
+                """;
+        mvc.perform(put("/api/maps/11111111-1111-1111-1111-111111111111").session(session).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(update))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.version").value(2))
+                .andExpect(jsonPath("$.theme").value("dark"));
+
+        mvc.perform(put("/api/maps/11111111-1111-1111-1111-111111111111").session(session).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(update))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.server.version").value(2));
+
+        MvcResult exported = mvc.perform(get("/api/account/export").session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.account.email").value("andriy@example.com"))
+                .andExpect(jsonPath("$.maps[0].title").value("Inbox"))
+                .andReturn();
+        JsonPath.read(exported.getResponse().getContentAsString(), "$.maps");
+
+        mvc.perform(delete("/api/account").session(session).with(csrf()))
+                .andExpect(status().isNoContent());
+
+        mvc.perform(get("/api/maps").session(session))
+                .andExpect(status().isUnauthorized());
+    }
+}

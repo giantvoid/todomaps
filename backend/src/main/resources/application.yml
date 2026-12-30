@@ -1,0 +1,53 @@
+spring:
+  application:
+    name: todomaps
+  datasource:
+    url: ${TODOMAPS_DB_URL:jdbc:postgresql://localhost:5432/todomaps}
+    username: ${TODOMAPS_DB_USER:todomaps}
+    password: ${TODOMAPS_DB_PASSWORD:todomaps}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  flyway:
+    enabled: true
+  mail:
+    host: ${TODOMAPS_SMTP_HOST:localhost}
+    port: ${TODOMAPS_SMTP_PORT:1025}
+    username: ${TODOMAPS_SMTP_USER:}
+    password: ${TODOMAPS_SMTP_PASSWORD:}
+    properties:
+      mail.smtp.auth: ${TODOMAPS_SMTP_AUTH:false}
+      mail.smtp.starttls.enable: ${TODOMAPS_SMTP_STARTTLS:false}
+
+server:
+  port: ${TODOMAPS_PORT:8080}
+  servlet:
+    session:
+      cookie:
+        name: TODOMAPS_SESSION
+        http-only: true
+        secure: ${TODOMAPS_COOKIE_SECURE:false}
+        same-site: lax
+  forward-headers-strategy: framework
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+todomaps:
+  public-url: ${TODOMAPS_PUBLIC_URL:http://localhost:5173}
+  mail-from: ${TODOMAPS_MAIL_FROM:todomaps@localhost}
+  magic-link-ttl: ${TODOMAPS_MAGIC_LINK_TTL:15m}
+
+springdoc:
+  api-docs:
+    path: /api/openapi
+  swagger-ui:
+    path: /api/docs
