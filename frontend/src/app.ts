@@ -70,6 +70,7 @@ import {
   type TokenView,
 } from "./sync/api";
 import { applyTheme, THEMES, themeList } from "./themes/themes";
+import { bindInstall } from "./pwa";
 
 interface Camera {
   panX: number;
@@ -115,6 +116,8 @@ export class App {
     | { kind: "node"; id: string; x: number; y: number; moved: boolean }
     | null = null;
   private pinch: { dist: number; zoom: number } | null = null;
+  private lastTap: { id: string; at: number } | null = null;
+  private lastCheckboxAt = 0;
   private visibleStamp = "";
   private visibleTimer = 0;
 
@@ -128,6 +131,7 @@ export class App {
     await this.store.purgeTrash();
     this.render();
     this.fit();
+    this.frameForTouch();
     $("canvas").classList.add("ready");
     $("canvas").focus();
     window.setInterval(() => void this.pullRemote(), 2500);
@@ -240,6 +244,11 @@ export class App {
     $("conflict-local").addEventListener("click", () => void this.resolveConflict("local"));
     $("conflict-server").addEventListener("click", () => void this.resolveConflict("server"));
     $("help-btn").addEventListener("click", () => this.toggleHelp(true));
+    bindInstall($("install-btn") as HTMLButtonElement);
+    $("touch-child").addEventListener("click", () => this.addChildToSelection());
+    $("touch-sibling").addEventListener("click", () => this.addSiblingToSelection());
+    $("touch-edit").addEventListener("click", () => this.editSelection());
+    $("touch-done").addEventListener("click", () => this.toggleSelectionDone());
     $("help-close").addEventListener("click", () => this.toggleHelp(false));
     $("help").addEventListener("click", (event) => {
       if (event.target === $("help")) this.toggleHelp(false);
@@ -403,6 +412,12 @@ export class App {
     this.refreshVisible();
   }
 
+  private frameForTouch(): void {
+    if (!this.map || window.innerWidth > 820 || this.camera.zoom >= 1) return;
+    this.camera.zoom = 1;
+    this.panTo(this.selectedId ?? this.map.root.id);
+  }
+
   private nodeFromEvent(target: EventTarget | null): string | null {
     if (!(target instanceof Element)) return null;
     const group = target.closest("[data-id]");
@@ -416,11 +431,16 @@ export class App {
     if (id) {
       this.selectedId = id;
       const target = event.target;
-      if (target instanceof Element && target.classList.contains("checkbox") && this.map) {
+      if (
+        target instanceof Element &&
+        (target.classList.contains("checkbox") || target.classList.contains("checkbox-hit")) &&
+        this.map
+      ) {
         const node = findNode(this.map.root, id);
         if (node) {
           this.snapshot();
           toggleDone(node);
+          this.lastCheckboxAt = Date.now();
           this.touch();
           return;
         }
@@ -449,7 +469,7 @@ export class App {
   }
 
   private onPointerMove(event: PointerEvent): void {
-    if (!this.drag) return;
+    if (this.pinch || !this.drag) return;
     if (this.drag.kind === "pan") {
       this.camera.panX = this.drag.panX + (event.clientX - this.drag.x);
       this.camera.panY = this.drag.panY + (event.clientY - this.drag.y);
@@ -478,9 +498,58 @@ export class App {
       else this.selectedId = this.drag.id;
       this.touch();
     }
+    const tapped = this.drag?.kind === "node" && !this.drag.moved ? this.drag.id : null;
     this.drag = null;
     this.dropId = null;
     this.render();
+    if (tapped && event.pointerType !== "mouse") {
+      const now = Date.now();
+      if (this.lastTap && this.lastTap.id === tapped && now - this.lastTap.at < 400) {
+        this.lastTap = null;
+        this.beginEdit(tapped);
+      } else {
+        this.lastTap = { id: tapped, at: now };
+      }
+    }
+  }
+
+  private addChildToSelection(): void {
+    if (!this.map || !this.selectedId) return;
+    const node = findNode(this.map.root, this.selectedId);
+    if (!node) return;
+    this.snapshot();
+    const child = addChild(node);
+    this.selectedId = child.id;
+    this.touch();
+    this.panTo(child.id);
+    this.beginEdit(child.id);
+  }
+
+  private addSiblingToSelection(): void {
+    if (!this.map || !this.selectedId) return;
+    this.snapshot();
+    const sibling = addSibling(this.map.root, this.selectedId);
+    if (!sibling) {
+      this.history.discard();
+      return;
+    }
+    this.selectedId = sibling.id;
+    this.touch();
+    this.panTo(sibling.id);
+    this.beginEdit(sibling.id);
+  }
+
+  private editSelection(): void {
+    if (this.selectedId) this.beginEdit(this.selectedId);
+  }
+
+  private toggleSelectionDone(): void {
+    if (!this.map || !this.selectedId) return;
+    const node = findNode(this.map.root, this.selectedId);
+    if (!node) return;
+    this.snapshot();
+    toggleDone(node);
+    this.touch();
   }
 
   private dropPlace(clientY: number, targetId: string): DropPlace {
@@ -514,6 +583,11 @@ export class App {
   }
 
   private onDoubleClick(event: MouseEvent): void {
+    if (Date.now() - this.lastCheckboxAt < 500) return;
+    const target = event.target;
+    if (target instanceof Element && (target.classList.contains("checkbox") || target.classList.contains("checkbox-hit"))) {
+      return;
+    }
     const id = this.nodeFromEvent(event.target);
     if (id) this.beginEdit(id);
   }
@@ -521,6 +595,8 @@ export class App {
   private onTouchStart(event: TouchEvent): void {
     if (event.touches.length === 2) {
       event.preventDefault();
+      this.drag = null;
+      $("canvas").classList.remove("panning");
       const a = event.touches[0]!;
       const b = event.touches[1]!;
       this.pinch = { dist: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), zoom: this.camera.zoom };

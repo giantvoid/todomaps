@@ -5,8 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="description" content="Mind maps as to-do lists. Fast, local-first, keyboard-driven." />
     <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#1b2430" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
     <title>todomaps</title>
+    <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   </head>
   <body>
     <div id="app">
@@ -40,6 +44,7 @@
         <button type="button" id="publish-btn" title="Publish this map">Publish</button>
         <button type="button" id="account-btn" title="Account and sync">Account</button>
         <span id="sync-status" title="Sync status">Local</span>
+        <button type="button" id="install-btn" title="Install todomaps" hidden>Install</button>
         <button type="button" id="help-btn" title="Help">?</button>
         <input id="file-input" type="file" accept=".json,.md,.markdown,.txt,.opml,.mm,.xmind,application/json,text/markdown,text/plain,text/xml,text/x-opml" hidden />
       </header>
@@ -47,6 +52,12 @@
         <svg id="canvas" tabindex="0" aria-label="Mind map"></svg>
         <input id="node-editor" type="text" maxlength="200" autocomplete="off" spellcheck="false" />
         <div id="hint">Tab child · Enter sibling · Space done · F2 rename · ? help</div>
+        <div id="touch-bar">
+          <button type="button" id="touch-child">Child</button>
+          <button type="button" id="touch-sibling">Sibling</button>
+          <button type="button" id="touch-edit">Edit</button>
+          <button type="button" id="touch-done">Done</button>
+        </div>
         <nav id="app-footer" aria-label="Site">
           <a href="/">Home</a>
           <a href="/help">Help</a>

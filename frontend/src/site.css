@@ -88,6 +88,7 @@ a { color: var(--accent); }
   background: var(--bg-elev);
   color: var(--fg);
   text-decoration: none;
+  font: inherit;
   font-weight: 650;
 }
 

@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { join, relative } from "node:path";
 import { defineConfig, type Plugin } from "vite";
 
 const apiProxy = process.env.TODOMAPS_API_PROXY ?? "http://127.0.0.1:8080";
@@ -24,10 +26,48 @@ function prettyHtmlRoutes(): Plugin {
   };
 }
 
+function walk(dir: string, files: string[] = []): string[] {
+  for (const name of readdirSync(dir)) {
+    const path = join(dir, name);
+    if (statSync(path).isDirectory()) walk(path, files);
+    else files.push(path);
+  }
+  return files;
+}
+
+function precacheBuiltAssets(): Plugin {
+  return {
+    name: "precache-built-assets",
+    apply: "build",
+    closeBundle() {
+      const dist = join(process.cwd(), "dist");
+      const swPath = join(dist, "sw.js");
+      const assets = [
+        ...new Set([
+          "/",
+          "/app",
+          "/help",
+          "/impressum",
+          "/datenschutz",
+          ...walk(dist)
+            .map((file) => `/${relative(dist, file).replaceAll("\\", "/")}`)
+            .filter((path) => path !== "/sw.js"),
+        ]),
+      ].sort();
+      const source = readFileSync(swPath, "utf8");
+      const next = source.replace(
+        /const PRECACHE = \[[\s\S]*?\];/,
+        `const PRECACHE = ${JSON.stringify(assets, null, 2)};`,
+      );
+      writeFileSync(swPath, next);
+    },
+  };
+}
+
 export default defineConfig({
   root: ".",
   publicDir: "public",
-  plugins: [prettyHtmlRoutes()],
+  plugins: [prettyHtmlRoutes(), precacheBuiltAssets()],
   build: {
     target: "es2022",
     sourcemap: false,
