@@ -54,10 +54,10 @@
       <p>These are free features. Select a node and open Details to set a due date, an optional time, a priority, or a note. Clear due removes the date. Open tasks show a small Overdue, Today, or Soon badge. Today, also called Heute, lists overdue tasks and tasks due today across every map. Week, also called Diese Woche, lists overdue tasks and tasks due from today through Sunday. Click a row to jump to that node.</p>
 
       <h2>Undo and trash</h2>
-      <p>These are free features. Undo and Redo reverse recent edits on the current map, from the keyboard or the buttons. The history keeps the last 100 edits. Delete moves a node or a map to Trash for 30 days. Open Trash and choose Restore to bring it back. After 30 days a purge removes expired items. The last remaining map cannot be deleted.</p>
+      <p>These are free features. Undo and Redo reverse recent edits on the current map, from the keyboard or the buttons. The history keeps the last 100 edits. Delete moves a node or a map to Trash for 30 days. Open Trash and choose Restore to bring it back. Nodes deleted before their map stay in Trash while the map is there. Restore the map first, then restore those nodes. After 30 days a purge removes expired items. The last remaining map cannot be deleted.</p>
 
       <h2>Maps, themes, files</h2>
-      <p>The top bar switches, creates, renames, and deletes maps. Each map keeps its own theme: Light, Dark, ASCII Light, ASCII Dark, Concrete, or Cyberpunk. JSON, Markdown, and OPML export the current map. Import accepts those formats, plus FreeMind .mm and XMind .xmind files that contain content.json. Markdown and OPML keep done state, due dates, priority, and notes. JSON keeps the full map.</p>
+      <p>The top bar switches, creates, renames, and deletes maps. New map offers an empty map or a template: Projekt, Wochenplanung, Umzug, or Akquise, in German or English. Each map keeps its own theme: Light, Dark, ASCII Light, ASCII Dark, Concrete, or Cyberpunk. JSON, Markdown, and OPML export the current map. Import accepts those formats, plus FreeMind .mm and XMind .xmind files that contain content.json. Markdown and OPML keep done state, due dates, priority, and notes. JSON keeps the full map.</p>
 
       <h2>Account and sync</h2>
       <p>Sign in with an email link, Google, or GitHub. The first sign-in uploads the maps from this browser. Later changes sync with a version check. If the same map changed on another device, you choose which copy to keep. Account export and account deletion are in the Account panel.</p>
@@ -83,15 +83,15 @@
         <tbody>
           <tr><td><code>list_maps</code></td><td>List map ids, titles, and versions.</td></tr>
           <tr><td><code>get_map</code></td><td>Read one map and its node ids.</td></tr>
-          <tr><td><code>create_map</code></td><td>Create a map from a title, root text, and optional theme.</td></tr>
+          <tr><td><code>create_map</code></td><td>Create a map from a title, root text, and optional theme. Optional template: projekt, wochenplanung, umzug, or akquise. lang is de or en.</td></tr>
           <tr><td><code>rename_map</code></td><td>Change the map title. The root text stays as it is.</td></tr>
           <tr><td><code>rename_node</code></td><td>Change one node's text.</td></tr>
           <tr><td><code>add_child</code></td><td>Add a child under a node.</td></tr>
           <tr><td><code>move_node</code></td><td>Move a node and its subtree to a new parent and position.</td></tr>
           <tr><td><code>delete_node</code></td><td>Delete a node and its subtree. The root stays. The subtree stays in the trash for 30 days and can be restored with restore_trash.</td></tr>
           <tr><td><code>delete_map</code></td><td>Move a map to the trash for 30 days and retract its published link. Restore it with restore_trash.</td></tr>
-          <tr><td><code>list_trash</code></td><td>List maps and nodes deleted in the last 30 days.</td></tr>
-          <tr><td><code>restore_trash</code></td><td>Restore a trashed map or node by its trash id.</td></tr>
+          <tr><td><code>list_trash</code></td><td>List maps and nodes deleted in the last 30 days. Nodes stay listed when their map is also in the trash.</td></tr>
+          <tr><td><code>restore_trash</code></td><td>Restore a trashed map or node by its trash id. Restore the map before restoring a node whose map is still in the trash.</td></tr>
           <tr><td><code>set_done</code></td><td>Mark a task done or open.</td></tr>
           <tr><td><code>search_nodes</code></td><td>Search node text, optionally in one map and only open nodes.</td></tr>
           <tr><td><code>list_open_tasks</code></td><td>List open tasks across maps, with map, node id, path, due date, priority, and note. Optional map id limits the list.</td></tr>
@@ -132,7 +132,7 @@ curl -X DELETE -H "Authorization: Bearer tm_your_token" \
   https://todomaps.org/api/maps/11111111-1111-1111-1111-111111111111/publish
 
 curl https://todomaps.org/api/public/maps/publicslug12</code></pre>
-      <p><code>GET /api/maps</code> lists maps. <code>GET</code>, <code>PUT</code>, and <code>DELETE /api/maps/{id}</code> read, replace, and delete one map. Delete moves the map to the trash for 30 days. <code>GET /api/trash</code> lists trashed maps and nodes. <code>POST /api/trash/{id}/restore</code> restores one item. <code>PUT</code> must send the current <code>version</code>. A stale version returns 409. A node may include <code>due</code> as YYYY-MM-DD, optional <code>dueTime</code> as HH:MM, <code>priority</code> as low, medium, or high, and <code>note</code>. Omit those fields, or send them empty, to clear them. An invalid date returns 400. Publish uses <code>POST</code> and <code>DELETE /api/maps/{id}/publish</code>. A published map is readable without a token at <code>GET /api/public/maps/{slug}</code>. <code>GET /api/maps/{id}/export?format=json</code> exports json, markdown, or opml. <code>POST /api/maps/import-outline</code> creates a map from <code>format</code> and <code>content</code>. FreeMind uses format freemind. XMind uses format xmind and base64 content.</p>
+      <p><code>GET /api/maps</code> lists maps. <code>GET</code>, <code>PUT</code>, and <code>DELETE /api/maps/{id}</code> read, replace, and delete one map. Delete moves the map to the trash for 30 days. <code>GET /api/trash</code> lists trashed maps and nodes, including nodes whose map is also in the trash. <code>POST /api/trash/{id}/restore</code> restores one item. Restore the map before restoring such a node. <code>PUT</code> must send the current <code>version</code>. A stale version returns 409. A node may include <code>due</code> as YYYY-MM-DD, optional <code>dueTime</code> as HH:MM, <code>priority</code> as low, medium, or high, and <code>note</code>. Omit those fields, or send them empty, to clear them. An invalid date returns 400. Publish uses <code>POST</code> and <code>DELETE /api/maps/{id}/publish</code>. A published map is readable without a token at <code>GET /api/public/maps/{slug}</code>. <code>GET /api/maps/{id}/export?format=json</code> exports json, markdown, or opml. <code>POST /api/maps/import-outline</code> creates a map from <code>format</code> and <code>content</code>. FreeMind uses format freemind. XMind uses format xmind and base64 content.</p>
       <pre><code>curl -X PUT -H "Authorization: Bearer tm_your_token" -H "Content-Type: application/json" \
   -d '{"version":2,"title":"Akquise","theme":"light","hideDone":false,"root":{"id":"root","text":"Inbox","done":false,"collapsed":false,"children":[{"id":"task","text":"Call","done":false,"collapsed":false,"due":"2026-12-31","dueTime":"09:30","priority":"high","note":"Bring the contract","children":[]}]}}' \
   https://todomaps.org/api/maps/11111111-1111-1111-1111-111111111111</code></pre>
@@ -156,15 +156,15 @@ curl https://todomaps.org/api/public/maps/publicslug12</code></pre>
           <tbody>
             <tr><td><code>list_maps</code></td><td>Karten-Ids, Titel und Versionen auflisten.</td></tr>
             <tr><td><code>get_map</code></td><td>Eine Karte und ihre Knoten-Ids lesen.</td></tr>
-            <tr><td><code>create_map</code></td><td>Eine Karte aus Titel, Wurzeltext und optionalem Theme anlegen.</td></tr>
+            <tr><td><code>create_map</code></td><td>Eine Karte aus Titel, Wurzeltext und optionalem Theme anlegen. Optionale Vorlage: projekt, wochenplanung, umzug oder akquise. lang ist de oder en.</td></tr>
             <tr><td><code>rename_map</code></td><td>Den Kartentitel ändern. Der Wurzeltext bleibt.</td></tr>
             <tr><td><code>rename_node</code></td><td>Den Text eines Knotens ändern.</td></tr>
             <tr><td><code>add_child</code></td><td>Ein Kind unter einem Knoten anlegen.</td></tr>
             <tr><td><code>move_node</code></td><td>Einen Knoten samt Teilbaum unter einen neuen Elternknoten und an eine Position verschieben.</td></tr>
             <tr><td><code>delete_node</code></td><td>Einen Knoten und seinen Teilbaum löschen. Die Wurzel bleibt. Der Teilbaum bleibt 30 Tage im Papierkorb und lässt sich mit restore_trash wiederherstellen.</td></tr>
             <tr><td><code>delete_map</code></td><td>Eine Karte für 30 Tage in den Papierkorb legen und ihren veröffentlichten Link zurückziehen. Mit restore_trash wiederherstellbar.</td></tr>
-            <tr><td><code>list_trash</code></td><td>Karten und Knoten auflisten, die in den letzten 30 Tagen gelöscht wurden.</td></tr>
-            <tr><td><code>restore_trash</code></td><td>Eine Karte oder einen Knoten aus dem Papierkorb wiederherstellen.</td></tr>
+            <tr><td><code>list_trash</code></td><td>Karten und Knoten auflisten, die in den letzten 30 Tagen gelöscht wurden. Knoten bleiben sichtbar, wenn ihre Karte ebenfalls im Papierkorb liegt.</td></tr>
+            <tr><td><code>restore_trash</code></td><td>Eine Karte oder einen Knoten aus dem Papierkorb wiederherstellen. Zuerst die Karte wiederherstellen, danach den Knoten.</td></tr>
             <tr><td><code>set_done</code></td><td>Eine Aufgabe erledigen oder wieder öffnen.</td></tr>
             <tr><td><code>search_nodes</code></td><td>Knotentext suchen, optional in einer Karte und nur in offenen Knoten.</td></tr>
             <tr><td><code>list_open_tasks</code></td><td>Offene Aufgaben aller Karten mit Karte, Knoten-Id, Pfad, Fälligkeit, Priorität und Notiz auflisten. Eine optionale Karten-Id grenzt die Liste ein.</td></tr>
@@ -179,7 +179,7 @@ curl https://todomaps.org/api/public/maps/publicslug12</code></pre>
           </tbody>
         </table>
         <p>Jede Änderung erhöht die Kartenversion, damit ein offener Editor und eine veröffentlichte Seite den neuen Baum übernehmen. <code>move_node</code> verwendet eine nullbasierte <code>position</code> unter den Kindern des neuen Elternknotens, nachdem der Knoten an der alten Stelle entfernt wurde. Ohne <code>position</code> wird angehängt.</p>
-        <p>Dasselbe Token gilt für die REST-API. <code>GET /api/maps</code> listet Karten. <code>GET</code>, <code>PUT</code> und <code>DELETE /api/maps/{id}</code> lesen, ersetzen und löschen eine Karte. Löschen legt die Karte für 30 Tage in den Papierkorb. <code>GET /api/trash</code> listet gelöschte Karten und Knoten. <code>POST /api/trash/{id}/restore</code> stellt einen Eintrag wieder her. <code>PUT</code> muss die aktuelle <code>version</code> senden. Eine veraltete Version liefert 409. Ein Knoten darf <code>due</code> als YYYY-MM-DD, optional <code>dueTime</code> als HH:MM, <code>priority</code> als low, medium oder high und <code>note</code> enthalten. Fehlende oder leere Felder löschen den Wert. Ein ungültiges Datum liefert 400. Veröffentlichen geht mit <code>POST</code> und <code>DELETE /api/maps/{id}/publish</code>. Eine veröffentlichte Karte ist ohne Token unter <code>GET /api/public/maps/{slug}</code> lesbar. <code>GET /api/maps/{id}/export?format=json</code> exportiert json, markdown oder opml. <code>POST /api/maps/import-outline</code> legt eine Karte aus <code>format</code> und <code>content</code> an. FreeMind nutzt das Format freemind. XMind nutzt das Format xmind und Base64-Inhalt.</p>
+        <p>Dasselbe Token gilt für die REST-API. <code>GET /api/maps</code> listet Karten. <code>GET</code>, <code>PUT</code> und <code>DELETE /api/maps/{id}</code> lesen, ersetzen und löschen eine Karte. Löschen legt die Karte für 30 Tage in den Papierkorb. <code>GET /api/trash</code> listet gelöschte Karten und Knoten, auch Knoten, deren Karte ebenfalls im Papierkorb liegt. Zuerst die Karte wiederherstellen, danach den Knoten. <code>POST /api/trash/{id}/restore</code> stellt einen Eintrag wieder her. <code>PUT</code> muss die aktuelle <code>version</code> senden. Eine veraltete Version liefert 409. Ein Knoten darf <code>due</code> als YYYY-MM-DD, optional <code>dueTime</code> als HH:MM, <code>priority</code> als low, medium oder high und <code>note</code> enthalten. Fehlende oder leere Felder löschen den Wert. Ein ungültiges Datum liefert 400. Veröffentlichen geht mit <code>POST</code> und <code>DELETE /api/maps/{id}/publish</code>. Eine veröffentlichte Karte ist ohne Token unter <code>GET /api/public/maps/{slug}</code> lesbar. <code>GET /api/maps/{id}/export?format=json</code> exportiert json, markdown oder opml. <code>POST /api/maps/import-outline</code> legt eine Karte aus <code>format</code> und <code>content</code> an. FreeMind nutzt das Format freemind. XMind nutzt das Format xmind und Base64-Inhalt.</p>
         <pre><code>curl -H "Authorization: Bearer tm_your_token" https://todomaps.org/api/maps</code></pre>
       </div>
     </main>

@@ -65,10 +65,22 @@
           <a href="/datenschutz">Datenschutz</a>
         </nav>
       </main>
+      <div id="new-map" hidden>
+        <div class="panel">
+          <h1>New map</h1>
+          <label class="template-lang" for="new-map-lang">Language</label>
+          <select id="new-map-lang" title="Template language">
+            <option value="en">English</option>
+            <option value="de">Deutsch</option>
+          </select>
+          <div id="new-map-choices"></div>
+          <button type="button" id="new-map-close">Close</button>
+        </div>
+      </div>
       <div id="trash" hidden>
         <div class="panel">
           <h1>Trash</h1>
-          <p>Deleted maps and nodes stay here for 30 days.</p>
+          <p>Deleted maps and nodes stay here for 30 days. Restore a map before restoring its nodes.</p>
           <p id="trash-empty">Trash is empty.</p>
           <ul id="trash-list"></ul>
           <button type="button" id="trash-close">Close</button>

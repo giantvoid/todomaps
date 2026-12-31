@@ -18,6 +18,7 @@ import org.todomaps.entitlement.EntitlementService;
 import org.todomaps.entitlement.Feature;
 import org.todomaps.map.MapDtos;
 import org.todomaps.map.MapService;
+import org.todomaps.map.MapTemplates;
 import org.todomaps.map.TrashService;
 import tools.jackson.databind.ObjectMapper;
 
@@ -70,15 +71,19 @@ public class McpTools {
                 spec(
                         "create_map",
                         "Create a map. title is the map name. rootText is the root node text and stays independent of the title. "
-                                + "theme is optional and defaults to light. "
+                                + "theme is optional and defaults to light. template is optional: projekt, wochenplanung, umzug, or akquise. "
+                                + "English names project, weekly, move, and acquisition also work. lang is de or en and defaults from the template name. "
+                                + "With a template, title and rootText are optional and override the template text. "
                                 + "Returns the created map, including version 1 and the root node id. "
                                 + "Example: {\"title\":\"Akquise\",\"rootText\":\"Inbox\",\"theme\":\"light\"}.",
                         schema(
                                 Map.of(
-                                        "title", prop("string", "Map title, 1 to 200 characters. This is not copied onto the root later."),
-                                        "rootText", prop("string", "Text of the root node, 1 to 200 characters."),
-                                        "theme", prop("string", "Optional theme: light, dark, ascii-light, ascii-dark, concrete, or cyberpunk.")),
-                                List.of("title", "rootText")),
+                                        "title", prop("string", "Map title, 1 to 200 characters. Required unless template is set."),
+                                        "rootText", prop("string", "Text of the root node, 1 to 200 characters. Required unless template is set."),
+                                        "theme", prop("string", "Optional theme: light, dark, ascii-light, ascii-dark, concrete, or cyberpunk."),
+                                        "template", prop("string", "Optional template: projekt, wochenplanung, umzug, akquise, or the English name."),
+                                        "lang", prop("string", "Optional template language: de or en.")),
+                                List.of()),
                         this::createMap),
                 spec(
                         "rename_map",
@@ -243,12 +248,15 @@ public class McpTools {
                         "list_trash",
                         "List maps and nodes deleted in the last 30 days. "
                                 + "Returns {items:[{id, kind, mapId, title, deletedAt, expiresAt}]}. "
-                                + "kind is map or node. Use id with restore_trash. Example: {}.",
+                                + "kind is map or node. Node entries stay listed when their map is also in the trash, with mapTrashed true. "
+                                + "Restore the map before restoring those nodes. Use id with restore_trash. Example: {}.",
                         schema(Map.of(), List.of()),
                         this::listTrash),
                 spec(
                         "restore_trash",
                         "Restore a trashed map or node. trashId comes from list_trash. "
+                                + "Restoring a map brings back the tree as it was when the map was deleted. "
+                                + "Nodes deleted earlier stay in the trash and can be restored after the map is restored. "
                                 + "A node returns to its old parent when that parent still exists, otherwise under the root. "
                                 + "Restoring a node bumps the map version. Returns {restored:true, kind, mapId}. "
                                 + "Example: {\"trashId\":\"11111111-1111-1111-1111-111111111111\"}.",
@@ -310,8 +318,9 @@ public class McpTools {
     }
 
     private CallToolResult createMap(UserAccount user, Map<String, Object> args) {
-        String title = textArg(args, "title");
-        String rootText = textArg(args, "rootText");
+        String template = optionalText(args, "template");
+        String title = optionalText(args, "title");
+        String rootText = optionalText(args, "rootText");
         String theme = optionalText(args, "theme");
         if (theme == null) {
             theme = "light";
@@ -320,12 +329,41 @@ public class McpTools {
             throw new ToolArgumentException(
                     "theme must be one of light, dark, ascii-light, ascii-dark, concrete, cyberpunk");
         }
-        Map<String, Object> root = new LinkedHashMap<>();
-        root.put("id", UUID.randomUUID().toString());
-        root.put("text", rootText);
-        root.put("done", false);
-        root.put("collapsed", false);
-        root.put("children", new ArrayList<>());
+        Map<String, Object> root;
+        if (template != null) {
+            if (!MapTemplates.known(template)) {
+                throw new ToolArgumentException("template must be projekt, wochenplanung, umzug, or akquise");
+            }
+            MapTemplates.TemplateMap created;
+            try {
+                created = MapTemplates.create(template, optionalText(args, "lang"));
+            } catch (IllegalArgumentException ex) {
+                throw new ToolArgumentException(ex.getMessage());
+            }
+            if (title == null) {
+                title = created.title();
+            }
+            root = created.root();
+            if (rootText != null) {
+                root.put("text", rootText);
+            }
+        } else {
+            if (title == null) {
+                throw new ToolArgumentException("title is required.");
+            }
+            if (rootText == null) {
+                throw new ToolArgumentException("rootText is required.");
+            }
+            root = new LinkedHashMap<>();
+            root.put("id", UUID.randomUUID().toString());
+            root.put("text", rootText);
+            root.put("done", false);
+            root.put("collapsed", false);
+            root.put("children", new ArrayList<>());
+        }
+        if (title.length() > 200 || String.valueOf(root.get("text")).length() > 200) {
+            throw new ToolArgumentException("title and rootText must be at most 200 characters.");
+        }
         return text(maps.create(user, new MapDtos.MapWriteRequest(null, title, theme, false, root, null, null)));
     }
 

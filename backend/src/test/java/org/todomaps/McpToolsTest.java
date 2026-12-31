@@ -103,6 +103,10 @@ class McpToolsTest {
         assertEquals("Inbox", created.get("root").get("text").asString());
         assertEquals(1, created.get("version").asInt());
         assertError(owner, "create_map", Map.of("rootText", "Inbox"), "title");
+        JsonNode templated = ok(owner, "create_map", Map.of("template", "umzug", "lang", "en"));
+        assertEquals("Move", templated.get("title").asString());
+        assertEquals("Preparation", templated.get("root").get("children").get(0).get("text").asString());
+        assertError(owner, "create_map", Map.of("template", "unknown"), "template");
         assertFalse(ok(other, "list_maps", Map.of()).toString().contains(mapId));
         assertError(other, "get_map", Map.of("mapId", mapId), "Map not found");
 
@@ -215,6 +219,7 @@ class McpToolsTest {
         assertError(other, "delete_map", Map.of("mapId", mapId), "Map not found");
         JsonNode trash = ok(owner, "list_trash", Map.of());
         assertTrue(trash.get("items").toString().contains(mapId));
+        assertTrue(trash.get("items").toString().contains("Call"));
         assertFalse(ok(other, "list_trash", Map.of()).toString().contains(mapId));
         String trashId = trash.get("items").get(0).get("id").asString();
         assertError(other, "restore_trash", Map.of("trashId", trashId), "Map not found");

@@ -250,7 +250,7 @@ body.public-map #touch-bar { display: none !important; }
   flex: 0 0 auto;
 }
 
-#search, #due, #trash, #help, #account, #publish, #conflict {
+#search, #due, #trash, #new-map, #help, #account, #publish, #conflict {
   position: absolute;
   inset: 0;
   z-index: 10;
@@ -260,7 +260,7 @@ body.public-map #touch-bar { display: none !important; }
   padding-top: 72px;
 }
 
-#search[hidden], #due[hidden], #trash[hidden], #details[hidden], #help[hidden], #account[hidden], #publish[hidden], #conflict[hidden], #node-editor[hidden], #public-bar[hidden], #publish-url[hidden], #token-secret[hidden] { display: none !important; }
+#search[hidden], #due[hidden], #trash[hidden], #new-map[hidden], #details[hidden], #help[hidden], #account[hidden], #publish[hidden], #conflict[hidden], #node-editor[hidden], #public-bar[hidden], #publish-url[hidden], #token-secret[hidden] { display: none !important; }
 
 #public-bar {
   display: flex;
@@ -337,6 +337,19 @@ body.public-map .checkmark { pointer-events: none; }
 .panel dt { font-weight: 650; }
 .panel dd { margin: 0; color: var(--muted); }
 .panel p { color: var(--muted); }
+.template-lang { display: block; margin-bottom: 4px; color: var(--muted); font-size: 12px; }
+#new-map-lang { width: 100%; margin-bottom: 10px; min-height: 36px; }
+#new-map-choices { display: grid; gap: 8px; margin-bottom: 12px; }
+#new-map-choices button {
+  min-height: 40px;
+  text-align: left;
+  padding: 8px 10px;
+  font: inherit;
+  color: var(--fg);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
 .panel .row { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
 #magic-form { display: flex; gap: 8px; margin: 12px 0; }
 #magic-email { flex: 1; min-width: 0; }
