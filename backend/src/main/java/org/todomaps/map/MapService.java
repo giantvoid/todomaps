@@ -17,17 +17,19 @@ public class MapService {
     private final MapRepository maps;
     private final EntitlementService entitlements;
     private final ObjectMapper objectMapper;
+    private final TrashService trash;
 
-    public MapService(MapRepository maps, EntitlementService entitlements, ObjectMapper objectMapper) {
+    public MapService(MapRepository maps, EntitlementService entitlements, ObjectMapper objectMapper, TrashService trash) {
         this.maps = maps;
         this.entitlements = entitlements;
         this.objectMapper = objectMapper;
+        this.trash = trash;
     }
 
     @Transactional(readOnly = true)
     public List<MapDtos.MapSummary> list(UserAccount user) {
         entitlements.require(user, Feature.MAPS);
-        return maps.findByUserIdOrderByUpdatedAtDesc(user.getId()).stream()
+        return maps.findByUserIdAndDeletedAtIsNullOrderByUpdatedAtDesc(user.getId()).stream()
                 .map(map -> new MapDtos.MapSummary(
                         map.getId(),
                         map.getTitle(),
@@ -68,7 +70,10 @@ public class MapService {
         if (request.version() == null || request.version() != map.getVersion()) {
             throw new MapConflictException(toResponse(map));
         }
-        map.replace(request.title().trim(), request.theme(), request.hideDone(), writeRoot(request.root()), Instant.now());
+        String previous = map.getDocument();
+        String next = writeRoot(request.root());
+        trash.rememberRemovedNodes(user.getId(), map.getId(), previous, next, Instant.now());
+        map.replace(request.title().trim(), request.theme(), request.hideDone(), next, Instant.now());
         return toResponse(map);
     }
 
@@ -76,7 +81,7 @@ public class MapService {
     public void delete(UserAccount user, UUID id) {
         entitlements.require(user, Feature.MAPS);
         MapDocument map = requireOwned(user, id);
-        maps.delete(map);
+        map.moveToTrash(Instant.now());
     }
 
     @Transactional
@@ -99,12 +104,12 @@ public class MapService {
                     imported.createdAt() == null ? now : imported.createdAt(),
                     imported.updatedAt() == null ? now : imported.updatedAt()));
         }
-        return maps.findByUserIdOrderByUpdatedAtDesc(user.getId()).stream().map(this::toResponse).toList();
+        return maps.findByUserIdAndDeletedAtIsNullOrderByUpdatedAtDesc(user.getId()).stream().map(this::toResponse).toList();
     }
 
     @Transactional(readOnly = true)
     public List<MapDtos.MapResponse> exportAll(UserAccount user) {
-        return maps.findByUserIdOrderByUpdatedAtDesc(user.getId()).stream().map(this::toResponse).toList();
+        return maps.findByUserIdAndDeletedAtIsNullOrderByUpdatedAtDesc(user.getId()).stream().map(this::toResponse).toList();
     }
 
     @Transactional
@@ -147,12 +152,14 @@ public class MapService {
         entitlements.require(user, Feature.SYNC);
         MapDocument map = requireOwned(user, id);
         Object root = NodeFields.sanitizeRoot(objectMapper.readTree(documentJson), objectMapper);
-        map.replace(title, map.getTheme(), map.isHideDone(), objectMapper.writeValueAsString(root), Instant.now());
+        String next = objectMapper.writeValueAsString(root);
+        trash.rememberRemovedNodes(user.getId(), map.getId(), map.getDocument(), next, Instant.now());
+        map.replace(title, map.getTheme(), map.isHideDone(), next, Instant.now());
         return toResponse(map);
     }
 
     private MapDocument requireOwned(UserAccount user, UUID id) {
-        return maps.findByIdAndUserId(id, user.getId()).orElseThrow(() -> new MapNotFoundException(id));
+        return maps.findByIdAndUserIdAndDeletedAtIsNull(id, user.getId()).orElseThrow(() -> new MapNotFoundException(id));
     }
 
     private MapDtos.MapResponse toResponse(MapDocument map) {

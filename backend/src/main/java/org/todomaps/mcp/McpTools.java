@@ -18,6 +18,7 @@ import org.todomaps.entitlement.EntitlementService;
 import org.todomaps.entitlement.Feature;
 import org.todomaps.map.MapDtos;
 import org.todomaps.map.MapService;
+import org.todomaps.map.TrashService;
 import tools.jackson.databind.ObjectMapper;
 
 @Component
@@ -28,6 +29,7 @@ public class McpTools {
     private static final int MAX_TEXT = 200;
 
     private final MapService maps;
+    private final TrashService trash;
     private final AccountService accounts;
     private final EntitlementService entitlements;
     private final TodomapsProperties properties;
@@ -35,11 +37,13 @@ public class McpTools {
 
     public McpTools(
             MapService maps,
+            TrashService trash,
             AccountService accounts,
             EntitlementService entitlements,
             TodomapsProperties properties,
             ObjectMapper objectMapper) {
         this.maps = maps;
+        this.trash = trash;
         this.accounts = accounts;
         this.entitlements = entitlements;
         this.properties = properties;
@@ -128,6 +132,7 @@ public class McpTools {
                 spec(
                         "delete_node",
                         "Delete a node and its whole subtree. The root cannot be deleted; use delete_map for that. "
+                                + "The subtree stays in the trash for 30 days and can be restored with restore_trash. "
                                 + "Bumps the map version. Returns the updated map. "
                                 + "Example: {\"mapId\":\"11111111-1111-1111-1111-111111111111\",\"nodeId\":\"task-2\"}.",
                         schema(
@@ -138,7 +143,7 @@ public class McpTools {
                         this::deleteNode),
                 spec(
                         "delete_map",
-                        "Delete a map and its published link. This cannot be undone. "
+                        "Move a map to the trash and retract its published link. The map can be restored with restore_trash for 30 days. "
                                 + "Returns {deleted:true, mapId}. Example: {\"mapId\":\"11111111-1111-1111-1111-111111111111\"}.",
                         schema(Map.of("mapId", prop("string", "Map id to delete.")), List.of("mapId")),
                         this::deleteMap),
@@ -234,6 +239,21 @@ public class McpTools {
                                         "onlyOpen", prop("boolean", "Optional. Defaults to true.")),
                                 List.of()),
                         this::listDueTasks),
+                spec(
+                        "list_trash",
+                        "List maps and nodes deleted in the last 30 days. "
+                                + "Returns {items:[{id, kind, mapId, title, deletedAt, expiresAt}]}. "
+                                + "kind is map or node. Use id with restore_trash. Example: {}.",
+                        schema(Map.of(), List.of()),
+                        this::listTrash),
+                spec(
+                        "restore_trash",
+                        "Restore a trashed map or node. trashId comes from list_trash. "
+                                + "A node returns to its old parent when that parent still exists, otherwise under the root. "
+                                + "Restoring a node bumps the map version. Returns {restored:true, kind, mapId}. "
+                                + "Example: {\"trashId\":\"11111111-1111-1111-1111-111111111111\"}.",
+                        schema(Map.of("trashId", prop("string", "Trash item id from list_trash.")), List.of("trashId")),
+                        this::restoreTrash),
                 spec(
                         "publish_map",
                         "Publish a map at a stable read-only URL. Publishing an already published map returns the same link. "
@@ -518,6 +538,21 @@ public class McpTools {
             });
         }
         return text(Map.of("tasks", tasks));
+    }
+
+    private CallToolResult listTrash(UserAccount user, Map<String, Object> args) {
+        return text(Map.of("items", trash.list(user)));
+    }
+
+    private CallToolResult restoreTrash(UserAccount user, Map<String, Object> args) {
+        String raw = textArg(args, "trashId");
+        UUID trashId;
+        try {
+            trashId = UUID.fromString(raw);
+        } catch (IllegalArgumentException ex) {
+            throw new ToolArgumentException("trashId must be an id from list_trash.");
+        }
+        return text(trash.restore(user, trashId));
     }
 
     private CallToolResult publish(UserAccount user, Map<String, Object> args) {

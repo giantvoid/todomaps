@@ -22,6 +22,9 @@
         <button type="button" id="map-add" title="New map">+</button>
         <button type="button" id="map-rename" title="Rename map">Rename</button>
         <button type="button" id="map-delete" title="Delete map">Delete</button>
+        <button type="button" id="undo-btn" title="Undo (Ctrl+Z)">Undo</button>
+        <button type="button" id="redo-btn" title="Redo (Ctrl+Y)">Redo</button>
+        <button type="button" id="trash-btn" title="Trash">Trash</button>
         <span class="spacer"></span>
         <label class="sr-only" for="theme-select">Theme</label>
         <select id="theme-select" title="Theme"></select>
@@ -50,6 +53,15 @@
           <a href="/datenschutz">Datenschutz</a>
         </nav>
       </main>
+      <div id="trash" hidden>
+        <div class="panel">
+          <h1>Trash</h1>
+          <p>Deleted maps and nodes stay here for 30 days.</p>
+          <p id="trash-empty">Trash is empty.</p>
+          <ul id="trash-list"></ul>
+          <button type="button" id="trash-close">Close</button>
+        </div>
+      </div>
       <div id="search" hidden>
         <input id="search-input" type="search" placeholder="Search nodes" />
         <ul id="search-results"></ul>

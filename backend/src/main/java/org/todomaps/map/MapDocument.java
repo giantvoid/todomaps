@@ -46,6 +46,8 @@ public class MapDocument {
 
     private Instant publishedAt;
 
+    private Instant deletedAt;
+
     protected MapDocument() {
     }
 
@@ -136,5 +138,21 @@ public class MapDocument {
     public void unpublish() {
         this.publishSlug = null;
         this.publishedAt = null;
+    }
+
+    public Instant getDeletedAt() {
+        return deletedAt;
+    }
+
+    public void moveToTrash(Instant deletedAt) {
+        this.deletedAt = deletedAt;
+        this.updatedAt = deletedAt;
+        unpublish();
+    }
+
+    public void restoreFromTrash(Instant updatedAt) {
+        this.deletedAt = null;
+        this.updatedAt = updatedAt;
+        this.version = this.version + 1;
     }
 }

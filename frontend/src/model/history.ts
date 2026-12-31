@@ -21,6 +21,10 @@ export class History {
     this.future = [];
   }
 
+  discard(): void {
+    this.past.pop();
+  }
+
   undo(current: MindMap): MindMap | null {
     const previous = this.past.pop();
     if (!previous) return null;

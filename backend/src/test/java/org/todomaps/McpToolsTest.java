@@ -74,6 +74,8 @@ class McpToolsTest {
                 "move_node",
                 "delete_node",
                 "delete_map",
+                "list_trash",
+                "restore_trash",
                 "set_done",
                 "search_nodes",
                 "list_open_tasks",
@@ -183,12 +185,34 @@ class McpToolsTest {
         assertError(owner, "delete_node", Map.of("mapId", mapId, "nodeId", "missing"), "Node not found");
         assertError(other, "delete_node", Map.of("mapId", mapId, "nodeId", mailId), "Map not found");
         assertTrue(ok(owner, "get_map", Map.of("mapId", mapId)).get("root").toString().contains(mailId));
+        JsonNode nodeTrash = ok(owner, "list_trash", Map.of());
+        assertTrue(nodeTrash.get("items").toString().contains("Call"));
+        String nodeTrashId = null;
+        for (JsonNode item : nodeTrash.get("items")) {
+            if ("node".equals(item.get("kind").asString()) && "Call".equals(item.get("title").asString())) {
+                nodeTrashId = item.get("id").asString();
+            }
+        }
+        assertTrue(nodeTrashId != null);
+        assertError(other, "restore_trash", Map.of("trashId", nodeTrashId), "Map not found");
+        assertTrue(ok(owner, "restore_trash", Map.of("trashId", nodeTrashId)).get("restored").asBoolean());
+        assertTrue(ok(owner, "get_map", Map.of("mapId", mapId)).get("root").toString().contains(callId));
+        ok(owner, "delete_node", Map.of("mapId", mapId, "nodeId", callId));
 
         JsonNode deleted = ok(owner, "delete_map", Map.of("mapId", mapId));
         assertTrue(deleted.get("deleted").asBoolean());
         assertError(owner, "get_map", Map.of("mapId", mapId), "Map not found");
         assertError(owner, "delete_map", Map.of("mapId", mapId), "Map not found");
         assertError(other, "delete_map", Map.of("mapId", mapId), "Map not found");
+        JsonNode trash = ok(owner, "list_trash", Map.of());
+        assertTrue(trash.get("items").toString().contains(mapId));
+        assertFalse(ok(other, "list_trash", Map.of()).toString().contains(mapId));
+        String trashId = trash.get("items").get(0).get("id").asString();
+        assertError(other, "restore_trash", Map.of("trashId", trashId), "Map not found");
+        JsonNode restored = ok(owner, "restore_trash", Map.of("trashId", trashId));
+        assertTrue(restored.get("restored").asBoolean());
+        assertEquals("Kunden", ok(owner, "get_map", Map.of("mapId", mapId)).get("title").asString());
+        assertError(owner, "restore_trash", Map.of("trashId", missing()), "Map not found");
 
         owner.closeGracefully();
         other.closeGracefully();

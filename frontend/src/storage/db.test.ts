@@ -15,4 +15,27 @@ describe("MapStore", () => {
     const all = await store.listMaps();
     expect(all.some((item) => item.id === map.id)).toBe(true);
   });
+
+  it("keeps trash for 30 days and purges older items", async () => {
+    const store = new MapStore();
+    const map = createEmptyMap("Gone");
+    await store.putTrash({
+      id: "map:gone",
+      kind: "map",
+      mapId: map.id,
+      title: map.title,
+      deletedAt: new Date().toISOString(),
+      map,
+    });
+    await store.putTrash({
+      id: "map:old",
+      kind: "map",
+      mapId: "old",
+      title: "Old",
+      deletedAt: new Date(Date.now() - 31 * 24 * 60 * 60 * 1000).toISOString(),
+      map,
+    });
+    const kept = await store.listTrash();
+    expect(kept.map((item) => item.id)).toEqual(["map:gone"]);
+  });
 });
