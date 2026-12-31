@@ -1,0 +1,5 @@
+springdoc:
+  api-docs:
+    enabled: ${TODOMAPS_API_DOCS_ENABLED:true}
+  swagger-ui:
+    enabled: ${TODOMAPS_API_DOCS_ENABLED:true}

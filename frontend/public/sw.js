@@ -1,4 +1,4 @@
-const CACHE = "todomaps-m4-v2";
+const CACHE = "todomaps-m4-v3";
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
