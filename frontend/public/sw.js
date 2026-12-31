@@ -1,4 +1,4 @@
-const CACHE = "todomaps-m4-v14";
+const CACHE = "todomaps-m4-v15";
 const PRECACHE = [
   "/",
   "/index.html",
@@ -10,6 +10,9 @@ const PRECACHE = [
   "/impressum.html",
   "/datenschutz",
   "/datenschutz.html",
+  "/en",
+  "/en/",
+  "/en.html",
   "/favicon.svg",
   "/manifest.json",
   "/icon-192.png",

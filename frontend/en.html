@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="description" content="Mind maps as to-do lists. Overview in seconds, fast, keyboard-first, and clutter-free." />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#1b2430" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <title>todomaps – Mind maps as to-do lists</title>
+    <link rel="canonical" href="https://todomaps.org/en/" />
+    <link rel="alternate" hreflang="de" href="https://todomaps.org/" />
+    <link rel="alternate" hreflang="en" href="https://todomaps.org/en/" />
+    <link rel="alternate" hreflang="x-default" href="https://todomaps.org/" />
+    <link rel="manifest" href="/manifest.json" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="stylesheet" href="/src/site.css" />
+  </head>
+  <body class="landing">
+    <header class="site-header">
+      <a class="brand" href="/en/">todomaps</a>
+      <nav aria-label="Site">
+        <a href="/help">Help</a>
+        <a href="/" hreflang="de">Deutsch</a>
+        <a href="/impressum">Impressum</a>
+        <a href="/datenschutz">Datenschutz</a>
+      </nav>
+    </header>
+    <main>
+      <section class="hero">
+        <p class="eyebrow">Mind maps as to-do lists</p>
+        <h1>Overview in seconds.</h1>
+        <p>Write the work as a tree. A node without children is a task. A node with children is a group and shows progress such as 3/7. The app stays fast, follows the keyboard, and stays clutter-free.</p>
+        <div class="actions">
+          <a class="button primary" href="/app">Start for free</a>
+          <a class="button" href="/help">Read the help</a>
+          <button class="button" type="button" id="install-btn" hidden>Install</button>
+        </div>
+      </section>
+
+      <figure class="shot shot-hero">
+        <picture>
+          <source type="image/avif" srcset="/landing/app-light-en-640.avif 640w, /landing/app-light-en.avif 1280w" sizes="(max-width: 720px) calc(100vw - 32px), 1080px" />
+          <source type="image/webp" srcset="/landing/app-light-en-640.webp 640w, /landing/app-light-en.webp 1280w" sizes="(max-width: 720px) calc(100vw - 32px), 1080px" />
+          <img src="/landing/app-light-en.webp" srcset="/landing/app-light-en-640.webp 640w, /landing/app-light-en.webp 1280w" sizes="(max-width: 720px) calc(100vw - 32px), 1080px" width="1280" height="800" alt="todomaps in the light theme: an example map with groups, progress, and tasks." />
+        </picture>
+        <figcaption>The example map in the light theme.</figcaption>
+      </figure>
+
+      <section class="shots" aria-label="App views">
+        <figure class="shot">
+          <picture>
+            <source type="image/avif" srcset="/landing/app-dark-en-640.avif 640w, /landing/app-dark-en.avif 1280w" sizes="(max-width: 720px) calc(100vw - 32px), 640px" />
+            <source type="image/webp" srcset="/landing/app-dark-en-640.webp 640w, /landing/app-dark-en.webp 1280w" sizes="(max-width: 720px) calc(100vw - 32px), 640px" />
+            <img src="/landing/app-dark-en.webp" srcset="/landing/app-dark-en-640.webp 640w, /landing/app-dark-en.webp 1280w" sizes="(max-width: 720px) calc(100vw - 32px), 640px" width="1280" height="800" alt="The same example map in the dark theme." loading="lazy" />
+          </picture>
+          <figcaption>Dark theme</figcaption>
+        </figure>
+        <figure class="shot shot-phone">
+          <picture>
+            <source type="image/avif" srcset="/landing/app-mobile-en-390.avif 390w, /landing/app-mobile-en.avif 780w" sizes="280px" />
+            <source type="image/webp" srcset="/landing/app-mobile-en-390.webp 390w, /landing/app-mobile-en.webp 780w" sizes="280px" />
+            <img src="/landing/app-mobile-en.webp" srcset="/landing/app-mobile-en-390.webp 390w, /landing/app-mobile-en.webp 780w" sizes="280px" width="780" height="1688" alt="todomaps on a phone, with Today, Week, and the Child, Sibling, Edit, and Done buttons." loading="lazy" />
+          </picture>
+          <figcaption>On a phone</figcaption>
+        </figure>
+      </section>
+
+      <section class="cards" aria-labelledby="features-title">
+        <h2 id="features-title">What the map can do</h2>
+        <article class="card">
+          <h3>Structure and progress</h3>
+          <p>Leaves are tasks, branches are groups. A group is done when every task under it is done. Progress sits on the node itself.</p>
+        </article>
+        <article class="card">
+          <h3>Today and Week</h3>
+          <p>Set a due date. Today lists overdue tasks and tasks due today. Week adds the days through Sunday.</p>
+        </article>
+        <article class="card">
+          <h3>Read-only link</h3>
+          <p>Publish a map at a stable address. Anyone with the link sees the current map. Retract the link and the address stops working.</p>
+        </article>
+        <article class="card">
+          <h3>Offline, export, and import</h3>
+          <p>The app works offline in this browser. Export JSON, Markdown, or OPML. Import those formats, plus FreeMind and XMind.</p>
+        </article>
+      </section>
+
+      <section class="mcp" aria-labelledby="mcp-title">
+        <h2 id="mcp-title">Use it with an AI assistant (MCP)</h2>
+        <p>Sign in, create an API token in Account, and point an MCP client at <code>https://todomaps.org/mcp</code>. The assistant can read maps and move tasks.</p>
+        <pre><code>{
+  "mcpServers": {
+    "todomaps": {
+      "url": "https://todomaps.org/mcp",
+      "headers": {
+        "Authorization": "Bearer tm_your_token"
+      }
+    }
+  }
+}</code></pre>
+        <p>Then a short request is enough, for example: “Add the task Milk under Shopping.” The help lists the tools, including <code>create_map</code> and <code>move_node</code>.</p>
+      </section>
+
+      <section class="faq" aria-labelledby="faq-title">
+        <h2 id="faq-title">Questions</h2>
+        <details>
+          <summary>Is todomaps free?</summary>
+          <p>Yes. You can start without an account. An account is optional and syncs maps across devices.</p>
+        </details>
+        <details>
+          <summary>Where is the data stored?</summary>
+          <p>Without signing in, maps stay in this browser. With an account, the server stores them at Hetzner in Germany.</p>
+        </details>
+        <details>
+          <summary>Can I export my maps?</summary>
+          <p>Yes. A map exports as JSON, Markdown, or OPML. With an account you can also export the stored account data.</p>
+        </details>
+        <details>
+          <summary>What about privacy?</summary>
+          <p>There is no tracking, no advertising, and no external fonts. The details are in the <a href="/datenschutz">privacy notice</a>, which is in German.</p>
+        </details>
+      </section>
+
+      <section class="cta-band">
+        <h2>The first map is already there.</h2>
+        <p>Open the editor and write the next task into the tree.</p>
+        <div class="actions">
+          <a class="button primary" href="/app">Start for free</a>
+        </div>
+      </section>
+    </main>
+    <footer class="site-footer">
+      <span>todomaps</span>
+      <nav aria-label="Legal">
+        <a href="/help">Help</a>
+        <a href="/" hreflang="de">Deutsch</a>
+        <a href="/impressum">Impressum</a>
+        <a href="/datenschutz">Datenschutz</a>
+      </nav>
+    </footer>
+    <script type="module" src="/src/site.ts"></script>
+  </body>
+</html>

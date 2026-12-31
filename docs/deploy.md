@@ -217,6 +217,11 @@ The existing `location /` must serve the landing page, the editor, help, and the
     location / {
         try_files $uri $uri.html $uri/ /index.html;
     }
+
+    # /en is served as en.html through $uri.html. /en/ needs the copied index.
+    location = /en/ {
+        try_files /en/index.html /en.html =404;
+    }
 ```
 
 If port 80 for this site only redirects to HTTPS, leave that redirect server as certbot wrote it. Then:

@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { defineConfig, type Plugin } from "vite";
 
@@ -12,6 +12,7 @@ function prettyHtmlRoutes(): Plugin {
     const path = raw.split("?")[0] ?? "";
     const query = raw.includes("?") ? raw.slice(raw.indexOf("?")) : "";
     if (htmlRoutes.has(path)) req.url = `${path}.html${query}`;
+    else if (path === "/en" || path === "/en/") req.url = `/en.html${query}`;
     else if (path.startsWith("/p/")) req.url = `/app.html${query}`;
     next();
   };
@@ -35,6 +36,18 @@ function walk(dir: string, files: string[] = []): string[] {
   return files;
 }
 
+function englishLandingCopy(): Plugin {
+  return {
+    name: "english-landing-copy",
+    apply: "build",
+    closeBundle() {
+      const dist = join(process.cwd(), "dist");
+      mkdirSync(join(dist, "en"), { recursive: true });
+      writeFileSync(join(dist, "en", "index.html"), readFileSync(join(dist, "en.html")));
+    },
+  };
+}
+
 function precacheBuiltAssets(): Plugin {
   return {
     name: "precache-built-assets",
@@ -49,6 +62,9 @@ function precacheBuiltAssets(): Plugin {
           "/help",
           "/impressum",
           "/datenschutz",
+          "/en",
+          "/en/",
+          "/en.html",
           ...walk(dist)
             .map((file) => `/${relative(dist, file).replaceAll("\\", "/")}`)
             .filter((path) => path !== "/sw.js"),
@@ -67,7 +83,7 @@ function precacheBuiltAssets(): Plugin {
 export default defineConfig({
   root: ".",
   publicDir: "public",
-  plugins: [prettyHtmlRoutes(), precacheBuiltAssets()],
+  plugins: [prettyHtmlRoutes(), englishLandingCopy(), precacheBuiltAssets()],
   build: {
     target: "es2022",
     sourcemap: false,
@@ -79,6 +95,7 @@ export default defineConfig({
         help: "help.html",
         impressum: "impressum.html",
         datenschutz: "datenschutz.html",
+        en: "en.html",
       },
     },
   },
