@@ -138,6 +138,15 @@ export class MapView {
           });
           group.append(check);
         }
+        group.append(
+          el("rect", {
+            class: "checkbox-hit",
+            x: String(cbX - 8),
+            y: "-16",
+            width: "30",
+            height: "32",
+          }),
+        );
         textX = leftSide ? box.width / 2 - 28 : -box.width / 2 + 26;
         anchor = leftSide ? "end" : "start";
       } else if (node.children.length > 0) {

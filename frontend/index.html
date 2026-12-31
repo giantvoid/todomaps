@@ -5,8 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="description" content="Mind maps as to-do lists. Fast, local-first, keyboard-driven." />
     <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#1b2430" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
     <title>todomaps</title>
+    <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="stylesheet" href="/src/site.css" />
   </head>
   <body>
@@ -25,6 +29,7 @@
         <div class="actions">
           <a class="button primary" href="/app">Open maps</a>
           <a class="button" href="/help">Read the help</a>
+          <button class="button" type="button" id="install-btn" hidden>Install</button>
         </div>
       </section>
       <section class="cards">

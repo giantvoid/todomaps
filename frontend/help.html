@@ -5,7 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="description" content="How to use todomaps: keyboard, maps, sync, publish, and MCP." />
     <title>Help · todomaps</title>
+    <meta name="theme-color" content="#1b2430" />
+    <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="stylesheet" href="/src/site.css" />
   </head>
   <body>
@@ -42,7 +45,10 @@
       </table>
 
       <h2>Mouse and touch</h2>
-      <p>Drag the canvas to pan. Scroll or pinch to zoom. Drag a node onto another node to reparent it. Click a checkbox to mark a task. Click the twisty to collapse a branch. Hide done hides completed branches.</p>
+      <p>Drag the canvas to pan. Scroll or pinch to zoom. Drag a node onto another node to reparent it. Click a checkbox to mark a task. Click the twisty to collapse a branch. Hide done hides completed branches. On a phone, the bar at the bottom adds a child or a sibling, edits the selected node, and marks a task done. Double-tap a node to edit it.</p>
+
+      <h2>Install and offline</h2>
+      <p>todomaps can be installed from the browser. After the first visit, the app shell stays available offline. Maps stay in this browser in IndexedDB. Signing in still syncs when the network returns.</p>
 
       <h2>Due dates, priority, and notes</h2>
       <p>These are free features. Select a node and open Details to set a due date, an optional time, a priority, or a note. Clear due removes the date. Open tasks show a small Overdue, Today, or Soon badge. Today, also called Heute, lists overdue tasks and tasks due today across every map. Week, also called Diese Woche, lists overdue tasks and tasks due from today through Sunday. Click a row to jump to that node.</p>
