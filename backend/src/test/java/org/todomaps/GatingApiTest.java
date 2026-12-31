@@ -17,7 +17,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
-import org.springframework.mock.web.MockHttpSession;
+import jakarta.servlet.http.Cookie;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -47,8 +47,8 @@ class GatingApiTest {
 
     @Test
     void gatingOnLimitsFreeMapsAndPremiumStaysOpen() throws Exception {
-        MockHttpSession session = login("plans-on@example.com");
-        mvc.perform(get("/api/entitlements").session(session))
+        Cookie session = login("plans-on@example.com");
+        mvc.perform(get("/api/entitlements").cookie(session))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.plan").value("free"))
                 .andExpect(jsonPath("$.gating").value(true))
@@ -61,7 +61,7 @@ class GatingApiTest {
         createMap(session, "Four", 403);
 
         plans.assign("plans-on@example.com", Plan.PREMIUM);
-        mvc.perform(get("/api/entitlements").session(session))
+        mvc.perform(get("/api/entitlements").cookie(session))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.plan").value("premium"))
                 .andExpect(jsonPath("$.features.versionHistory").value(true))
@@ -69,8 +69,8 @@ class GatingApiTest {
         createMap(session, "Four", 201);
     }
 
-    private void createMap(MockHttpSession session, String title, int status) throws Exception {
-        mvc.perform(post("/api/maps").session(session).with(csrf())
+    private void createMap(Cookie session, String title, int status) throws Exception {
+        mvc.perform(post("/api/maps").cookie(session).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"title":"%s","theme":"light","hideDone":false,
@@ -79,7 +79,7 @@ class GatingApiTest {
                 .andExpect(status().is(status));
     }
 
-    private MockHttpSession login(String email) throws Exception {
+    private Cookie login(String email) throws Exception {
         AtomicReference<String> body = new AtomicReference<>();
         doAnswer(invocation -> {
             SimpleMailMessage message = invocation.getArgument(0);
@@ -95,6 +95,6 @@ class GatingApiTest {
         MvcResult login = mvc.perform(get("/api/auth/magic").param("token", token))
                 .andExpect(status().is3xxRedirection())
                 .andReturn();
-        return (MockHttpSession) login.getRequest().getSession();
+        return login.getResponse().getCookie("TODOMAPS_SESSION");
     }
 }

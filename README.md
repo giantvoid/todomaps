@@ -22,7 +22,7 @@ Every node without children is a to-do. As soon as it has children it becomes a 
 - Multiple maps in IndexedDB, usable offline
 - JSON and Markdown import/export
 - Automatic migration from the proof-of-concept `localStorage` key `actionmapping-maps`
-- Optional sign-in with magic link, Google, or GitHub
+- Optional sign-in with magic link, Google, or GitHub, kept for 30 days
 - Sync with per-map versions and a conflict choice
 - Account export and account deletion
 - Publish a map at a stable read-only link `/p/<slug>`, and retract it
