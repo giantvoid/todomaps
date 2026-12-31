@@ -20,7 +20,7 @@ import org.springframework.http.MediaType;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import org.springframework.mock.web.MockHttpSession;
+import jakarta.servlet.http.Cookie;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
@@ -94,7 +94,7 @@ class RateLimitApiTest {
 
     @Test
     void tokenCreateAndBadBearerAndMcpAreLimited() throws Exception {
-        MockHttpSession session = login("tokens-limit@example.com", "198.51.100.90");
+        Cookie session = login("tokens-limit@example.com", "198.51.100.90");
         createToken(session).andExpect(status().isCreated());
         createToken(session).andExpect(status().isCreated());
         createToken(session)
@@ -144,15 +144,15 @@ class RateLimitApiTest {
                 .content("{\"email\":\"" + email + "\"}"));
     }
 
-    private ResultActions createToken(MockHttpSession session) throws Exception {
+    private ResultActions createToken(Cookie session) throws Exception {
         return mvc.perform(post("/api/tokens")
-                .session(session)
+                .cookie(session)
                 .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"name\":\"cli\"}"));
     }
 
-    private MockHttpSession login(String email, String ip) throws Exception {
+    private Cookie login(String email, String ip) throws Exception {
         AtomicReference<String> body = new AtomicReference<>();
         org.mockito.Mockito.doAnswer(invocation -> {
             body.set(invocation.getArgument(0, SimpleMailMessage.class).getText());
@@ -166,7 +166,7 @@ class RateLimitApiTest {
                         .header("X-Forwarded-For", ip))
                 .andExpect(status().is3xxRedirection())
                 .andReturn();
-        return (MockHttpSession) login.getRequest().getSession();
+        return login.getResponse().getCookie("TODOMAPS_SESSION");
     }
 
     private static org.springframework.test.web.servlet.request.RequestPostProcessor remote(String address) {

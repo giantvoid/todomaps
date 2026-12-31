@@ -23,7 +23,7 @@
     </header>
     <main>
       <h1>Datenschutzerklärung</h1>
-      <p class="muted">Stand: 30. Dezember 2026</p>
+      <p class="muted">Stand: 31. Dezember 2026</p>
 
       <h2>1. Verantwortlicher</h2>
       <p>
@@ -43,7 +43,7 @@
 
       <h2>4. Anmeldung und Konto</h2>
       <p>Ein Konto ist optional. Die Anmeldung erfolgt per E-Mail-Link, mit Google oder mit GitHub. Dabei werden die E-Mail-Adresse und die für die Anmeldung nötigen Kennungen gespeichert. Ein Passwort wird bei todomaps nicht angelegt.</p>
-      <p>Nach der Anmeldung setzt der Server das Sitzungscookie <code>TODOMAPS_SESSION</code> (HttpOnly) und das Cookie <code>XSRF-TOKEN</code> zum Schutz vor fremden Formularaufrufen. Beide Cookies sind für die Anmeldung erforderlich. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO.</p>
+      <p>Nach der Anmeldung setzt der Server das Sitzungscookie <code>TODOMAPS_SESSION</code> und das Cookie <code>XSRF-TOKEN</code> zum Schutz vor fremden Formularaufrufen. <code>TODOMAPS_SESSION</code> ist HttpOnly, SameSite=Lax und in Produktion Secure. Es bleibt bis zu 30 Tage gültig und wird bei weiterer Nutzung erneuert. Die Sitzung liegt in der Datenbank, damit die Anmeldung einen Neustart des Servers übersteht. Abmelden löscht die Sitzung auf dem Server. Beide Cookies sind für die Anmeldung erforderlich. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO.</p>
       <p>Bei Google und GitHub gelten zusätzlich die Datenschutzhinweise dieser Anbieter. todomaps erhält von ihnen die für die Anmeldung freigegebene E-Mail-Adresse und eine Anbieter-Kennung.</p>
 
       <h2>5. E-Mail-Versand</h2>

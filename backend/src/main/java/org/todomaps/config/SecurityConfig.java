@@ -69,6 +69,8 @@ public class SecurityConfig {
                         .successHandler(successHandler))
                 .logout(logout -> logout
                         .logoutUrl("/api/auth/logout")
+                        .invalidateHttpSession(true)
+                        .clearAuthentication(true)
                         .logoutSuccessHandler((request, response, authentication) -> response.setStatus(204))
                         .deleteCookies("TODOMAPS_SESSION"))
                 .httpBasic(AbstractHttpConfigurer::disable)

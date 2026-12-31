@@ -17,6 +17,11 @@ spring:
           time_zone: UTC
   flyway:
     enabled: true
+  session:
+    timeout: 30d
+    jdbc:
+      initialize-schema: never
+      platform: postgresql
   mail:
     host: ${TODOMAPS_SMTP_HOST:localhost}
     port: ${TODOMAPS_SMTP_PORT:1025}
@@ -39,11 +44,13 @@ server:
   address: ${TODOMAPS_BIND:0.0.0.0}
   servlet:
     session:
+      timeout: 30d
       cookie:
         name: TODOMAPS_SESSION
         http-only: true
         secure: ${TODOMAPS_COOKIE_SECURE:false}
         same-site: lax
+        max-age: 30d
   forward-headers-strategy: native
   tomcat:
     remoteip:

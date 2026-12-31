@@ -11,7 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
-import org.springframework.mock.web.MockHttpSession;
+import jakarta.servlet.http.Cookie;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -62,7 +62,7 @@ class MapApiTest {
         MvcResult login = mvc.perform(get("/api/auth/magic").param("token", token))
                 .andExpect(status().is3xxRedirection())
                 .andReturn();
-        MockHttpSession session = (MockHttpSession) login.getRequest().getSession();
+        Cookie session = login.getResponse().getCookie("TODOMAPS_SESSION");
 
         mvc.perform(get("/api/me"))
                 .andExpect(status().isOk())
@@ -70,7 +70,7 @@ class MapApiTest {
                 .andExpect(jsonPath("$.loginMethods.google").value(false))
                 .andExpect(jsonPath("$.loginMethods.github").value(false));
 
-        mvc.perform(get("/api/me").session(session))
+        mvc.perform(get("/api/me").cookie(session))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.authenticated").value(true))
                 .andExpect(jsonPath("$.email").value("andriy@example.com"));
@@ -79,7 +79,7 @@ class MapApiTest {
                 {"maps":[{"id":"11111111-1111-1111-1111-111111111111","title":"Inbox","theme":"light","hideDone":false,
                 "root":{"id":"root","text":"Inbox","done":false,"collapsed":false,"children":[]}}]}
                 """;
-        mvc.perform(post("/api/maps/import").session(session).with(csrf())
+        mvc.perform(post("/api/maps/import").cookie(session).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(importJson))
                 .andExpect(status().isOk())
@@ -90,7 +90,7 @@ class MapApiTest {
                 {"version":1,"title":"Inbox","theme":"dark","hideDone":false,
                 "root":{"id":"root","text":"Inbox","done":false,"collapsed":false,"children":[{"id":"a","text":"Task","done":false,"collapsed":false,"children":[]}]}}
                 """;
-        mvc.perform(put("/api/maps/11111111-1111-1111-1111-111111111111").session(session).with(csrf())
+        mvc.perform(put("/api/maps/11111111-1111-1111-1111-111111111111").cookie(session).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(update))
                 .andExpect(status().isOk())
@@ -103,7 +103,7 @@ class MapApiTest {
                   {"id":"a","text":"Task","done":false,"collapsed":false,"due":"2026-12-31","dueTime":"09:30","priority":"high","note":"Bring the contract","side":"left","children":[]}
                 ]}}
                 """;
-        mvc.perform(put("/api/maps/11111111-1111-1111-1111-111111111111").session(session).with(csrf())
+        mvc.perform(put("/api/maps/11111111-1111-1111-1111-111111111111").cookie(session).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(dated))
                 .andExpect(status().isOk())
@@ -119,7 +119,7 @@ class MapApiTest {
                   {"id":"a","text":"Task","done":false,"collapsed":false,"children":[]}
                 ]}}
                 """;
-        mvc.perform(put("/api/maps/11111111-1111-1111-1111-111111111111").session(session).with(csrf())
+        mvc.perform(put("/api/maps/11111111-1111-1111-1111-111111111111").cookie(session).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(cleared))
                 .andExpect(status().isOk())
@@ -129,29 +129,29 @@ class MapApiTest {
                 {"version":4,"title":"Inbox","theme":"dark","hideDone":false,
                 "root":{"id":"root","text":"Inbox","done":false,"collapsed":false,"due":"tomorrow","children":[]}}
                 """;
-        mvc.perform(put("/api/maps/11111111-1111-1111-1111-111111111111").session(session).with(csrf())
+        mvc.perform(put("/api/maps/11111111-1111-1111-1111-111111111111").cookie(session).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(invalid))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail").value("due must be YYYY-MM-DD"));
 
-        mvc.perform(put("/api/maps/11111111-1111-1111-1111-111111111111").session(session).with(csrf())
+        mvc.perform(put("/api/maps/11111111-1111-1111-1111-111111111111").cookie(session).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(update))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.server.version").value(4));
 
-        MvcResult exported = mvc.perform(get("/api/account/export").session(session))
+        MvcResult exported = mvc.perform(get("/api/account/export").cookie(session))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.account.email").value("andriy@example.com"))
                 .andExpect(jsonPath("$.maps[0].title").value("Inbox"))
                 .andReturn();
         JsonPath.read(exported.getResponse().getContentAsString(), "$.maps");
 
-        mvc.perform(delete("/api/account").session(session).with(csrf()))
+        mvc.perform(delete("/api/account").cookie(session).with(csrf()))
                 .andExpect(status().isNoContent());
 
-        mvc.perform(get("/api/maps").session(session))
+        mvc.perform(get("/api/maps").cookie(session))
                 .andExpect(status().isUnauthorized());
     }
 }

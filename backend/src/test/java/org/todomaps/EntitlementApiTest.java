@@ -17,7 +17,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
-import org.springframework.mock.web.MockHttpSession;
+import jakarta.servlet.http.Cookie;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -42,8 +42,8 @@ class EntitlementApiTest {
 
     @Test
     void gatingOffLeavesMapsAndFeaturesOpen() throws Exception {
-        MockHttpSession session = login("plans-off@example.com");
-        mvc.perform(get("/api/entitlements").session(session))
+        Cookie session = login("plans-off@example.com");
+        mvc.perform(get("/api/entitlements").cookie(session))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.plan").value("free"))
                 .andExpect(jsonPath("$.gating").value(false))
@@ -53,13 +53,13 @@ class EntitlementApiTest {
         for (int i = 0; i < 4; i++) {
             createMap(session, "Map " + i);
         }
-        mvc.perform(get("/api/maps").session(session))
+        mvc.perform(get("/api/maps").cookie(session))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(4));
     }
 
-    private void createMap(MockHttpSession session, String title) throws Exception {
-        mvc.perform(post("/api/maps").session(session).with(csrf())
+    private void createMap(Cookie session, String title) throws Exception {
+        mvc.perform(post("/api/maps").cookie(session).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"title":"%s","theme":"light","hideDone":false,
@@ -68,7 +68,7 @@ class EntitlementApiTest {
                 .andExpect(status().isCreated());
     }
 
-    private MockHttpSession login(String email) throws Exception {
+    private Cookie login(String email) throws Exception {
         AtomicReference<String> body = new AtomicReference<>();
         doAnswer(invocation -> {
             SimpleMailMessage message = invocation.getArgument(0);
@@ -84,6 +84,6 @@ class EntitlementApiTest {
         MvcResult login = mvc.perform(get("/api/auth/magic").param("token", token))
                 .andExpect(status().is3xxRedirection())
                 .andReturn();
-        return (MockHttpSession) login.getRequest().getSession();
+        return login.getResponse().getCookie("TODOMAPS_SESSION");
     }
 }
