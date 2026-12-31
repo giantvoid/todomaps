@@ -139,11 +139,19 @@ export class App {
 
   async start(): Promise<void> {
     this.bindUi();
-    await this.bootstrap();
-    await this.store.purgeTrash();
-    this.render();
-    this.fit();
-    this.frameForTouch();
+    try {
+      await this.bootstrap();
+      await this.store.purgeTrash();
+    } catch {
+      this.maps = [];
+      this.map = null;
+    }
+    this.syncEmptyState();
+    if (this.map) {
+      this.render();
+      this.fit();
+      this.frameForTouch();
+    }
     $("canvas").classList.add("ready");
     $("canvas").focus();
     window.setInterval(() => void this.pullRemote(), 2500);
@@ -153,11 +161,17 @@ export class App {
     if ("serviceWorker" in navigator && import.meta.env.PROD) {
       void navigator.serviceWorker.register("/sw.js");
     }
+    void this.refreshSession(true)
+      .then(() => {
+        this.syncEmptyState();
+        if (this.map) this.render();
+      })
+      .catch(() => undefined);
   }
 
   private async bootstrap(): Promise<void> {
     const meta = await this.store.getMeta();
-    let maps = await this.store.listMaps();
+    let maps = (await this.store.listMaps()).filter((item) => item?.root && typeof item.root.id === "string");
     if (!meta.migratedPoc) {
       const poc = readPocLocalStorage();
       if (poc && maps.length === 0) {
@@ -171,27 +185,35 @@ export class App {
       meta.migratedPoc = true;
     }
     if (maps.length === 0) {
-      const starter = createStarterMap();
+      const starter = createStarterMap(uiLang());
       await this.store.putMap(starter);
       maps = [starter];
       meta.activeMapId = starter.id;
     }
     for (const item of maps) normalizeTree(item.root);
     this.maps = maps;
-    const active = maps.find((item) => item.id === meta.activeMapId) ?? maps[0]!;
+    const active = maps.find((item) => item.id === meta.activeMapId) ?? maps[0];
+    if (!active) {
+      this.map = null;
+      this.selectedId = null;
+      await this.store.setMeta(meta);
+      this.fillThemeSelect();
+      this.fillMapSelect();
+      return;
+    }
     this.map = cloneMap(active);
     this.selectedId = this.map.root.id;
     meta.activeMapId = this.map.id;
     await this.store.setMeta(meta);
     this.fillThemeSelect();
     this.fillMapSelect();
-    await this.refreshSession(true);
   }
 
   private bindUi(): void {
     applyToolbarLanguage();
     bindToolbarMenus();
     $("map-add").addEventListener("click", () => this.toggleNewMap(true));
+    $("empty-new").addEventListener("click", () => this.toggleNewMap(true));
     $("new-map-close").addEventListener("click", () => this.toggleNewMap(false));
     $("new-map").addEventListener("click", (event) => {
       if (event.target === $("new-map")) this.toggleNewMap(false);
@@ -304,6 +326,11 @@ export class App {
     window.addEventListener("pointerup", (event) => this.onPointerUp(event));
     canvas.addEventListener("wheel", (event) => this.onWheel(event as WheelEvent), { passive: false });
     canvas.addEventListener("dblclick", (event) => this.onDoubleClick(event as MouseEvent));
+    canvas.addEventListener("contextmenu", (event) => this.onContextMenu(event as MouseEvent));
+    $("node-menu").addEventListener("click", (event) => this.onNodeMenuClick(event));
+    window.addEventListener("pointerdown", (event) => {
+      if (!(event.target instanceof Node) || !$("node-menu").contains(event.target)) this.closeNodeMenu();
+    });
     canvas.addEventListener("touchstart", (event) => this.onTouchStart(event as TouchEvent), { passive: false });
     canvas.addEventListener("touchmove", (event) => this.onTouchMove(event as TouchEvent), { passive: false });
     canvas.addEventListener("touchend", () => {
@@ -363,6 +390,7 @@ export class App {
     }
     if (this.map) select.value = this.map.id;
     ($("map-delete") as HTMLButtonElement).disabled = this.maps.length <= 1;
+    this.syncEmptyState();
     const hideDone = $("hide-done") as HTMLButtonElement;
     if (uiLang() === "de") hideDone.textContent = this.map?.hideDone ? "Erledigte zeigen" : "Erledigte ausblenden";
     else hideDone.textContent = this.map?.hideDone ? "Show done" : "Hide done";
@@ -738,6 +766,11 @@ export class App {
     if (this.editing) return;
     if (!$("search").hidden) {
       if (event.key === "Escape") this.toggleSearch(false);
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "f") event.preventDefault();
+      return;
+    }
+    if (!$("node-menu").hidden && event.key === "Escape") {
+      this.closeNodeMenu();
       return;
     }
     if (!$("due").hidden) {
@@ -778,11 +811,12 @@ export class App {
       this.redo();
       return;
     }
-    if (meta && event.key.toLowerCase() === "k") {
+    if (meta && (event.key.toLowerCase() === "k" || event.key.toLowerCase() === "f")) {
       event.preventDefault();
       this.toggleSearch(true);
       return;
     }
+    if (event.key === "Escape") this.closeNodeMenu();
     if (event.key === "?" || (event.shiftKey && event.key === "/")) {
       event.preventDefault();
       this.toggleHelp(true);
@@ -1067,6 +1101,7 @@ export class App {
     this.history.clear();
     this.selectedId = this.map.root.id;
     this.fillMapSelect();
+    this.syncEmptyState();
     this.render();
     this.fit();
     if (!template) this.beginEdit(this.map.root.id);
@@ -1541,11 +1576,122 @@ export class App {
     $("search").hidden = !open;
     if (open) {
       const input = $("search-input") as HTMLInputElement;
+      input.placeholder = uiLang() === "de" ? "Knoten suchen" : "Search nodes";
       input.value = "";
       this.updateSearch();
       input.focus();
     } else {
       $("canvas").focus();
+    }
+  }
+
+  private syncEmptyState(): void {
+    const empty = $("empty-state");
+    const lang = uiLang();
+    empty.hidden = Boolean(this.map);
+    $("empty-copy").textContent = lang === "de" ? "Keine Karte geöffnet." : "No map is open.";
+    $("empty-new").textContent = lang === "de" ? "Neue Karte" : "New map";
+  }
+
+  private onContextMenu(event: MouseEvent): void {
+    if (!this.map) return;
+    const id = this.nodeFromEvent(event.target);
+    if (!id) return;
+    event.preventDefault();
+    this.selectedId = id;
+    this.render();
+    this.openNodeMenu(id, event.clientX, event.clientY);
+  }
+
+  private openNodeMenu(id: string, x: number, y: number): void {
+    if (!this.map) return;
+    const node = findNode(this.map.root, id);
+    if (!node) return;
+    const lang = uiLang();
+    const menu = $("node-menu");
+    const group = isGroup(node);
+    const root = node.id === this.map.root.id;
+    const items: { action: string; label: string; hidden?: boolean }[] = [
+      { action: "child", label: lang === "de" ? "Kind hinzufügen" : "Add child" },
+      { action: "sibling", label: lang === "de" ? "Geschwister hinzufügen" : "Add sibling", hidden: root },
+      { action: "rename", label: lang === "de" ? "Umbenennen" : "Rename" },
+      { action: "details", label: lang === "de" ? "Details" : "Details" },
+      { action: "done", label: lang === "de" ? "Erledigt umschalten" : "Toggle done", hidden: group },
+      {
+        action: "collapse",
+        label: node.collapsed ? (lang === "de" ? "Ausklappen" : "Expand") : lang === "de" ? "Einklappen" : "Collapse",
+        hidden: !group,
+      },
+      { action: "delete", label: lang === "de" ? "Löschen" : "Delete", hidden: root },
+    ];
+    menu.replaceChildren();
+    for (const item of items) {
+      if (item.hidden) continue;
+      const button = document.createElement("button");
+      button.type = "button";
+      button.role = "menuitem";
+      button.dataset.action = item.action;
+      button.textContent = item.label;
+      menu.append(button);
+    }
+    menu.hidden = false;
+    const width = menu.offsetWidth;
+    const height = menu.offsetHeight;
+    menu.style.left = `${Math.max(8, Math.min(x, window.innerWidth - width - 8))}px`;
+    menu.style.top = `${Math.max(8, Math.min(y, window.innerHeight - height - 8))}px`;
+    menu.querySelector("button")?.focus();
+  }
+
+  private closeNodeMenu(): void {
+    $("node-menu").hidden = true;
+  }
+
+  private onNodeMenuClick(event: Event): void {
+    const button = event.target instanceof Element ? event.target.closest("button") : null;
+    const action = button?.dataset.action;
+    if (!action || !this.map || !this.selectedId) return;
+    const node = findNode(this.map.root, this.selectedId);
+    this.closeNodeMenu();
+    if (!node) return;
+    if (action === "child") {
+      this.snapshot();
+      const child = addChild(node);
+      this.selectedId = child.id;
+      this.touch();
+      this.beginEdit(child.id);
+      return;
+    }
+    if (action === "sibling") {
+      this.snapshot();
+      const sibling = addSibling(this.map.root, node.id);
+      if (sibling) {
+        this.selectedId = sibling.id;
+        this.touch();
+        this.beginEdit(sibling.id);
+      }
+      return;
+    }
+    if (action === "rename") {
+      this.beginEdit(node.id);
+      return;
+    }
+    if (action === "details") {
+      this.openDetailsFor(node.id);
+      return;
+    }
+    if (action === "done" && !isGroup(node)) {
+      this.snapshot();
+      toggleDone(node);
+      this.touch();
+      return;
+    }
+    if (action === "collapse" && isGroup(node)) {
+      this.toggleGroup(node);
+      return;
+    }
+    if (action === "delete" && node.id !== this.map.root.id) {
+      this.snapshot();
+      void this.trashNode(node);
     }
   }
 

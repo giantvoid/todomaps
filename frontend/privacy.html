@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="description" content="Privacy notice for todomaps.org." />
+    <title>Privacy · todomaps</title>
+    <meta name="theme-color" content="#1b2430" />
+    <link rel="manifest" href="/manifest.json" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="stylesheet" href="/src/site.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="brand" href="/en/">todomaps</a>
+      <nav aria-label="Site">
+        <a href="/app">Open maps</a>
+        <a href="/help">Help</a>
+        <a href="/impressum">Impressum</a>
+        <a href="/datenschutz" hreflang="de">Deutsch</a>
+      </nav>
+    </header>
+    <main>
+      <h1>Privacy notice</h1>
+      <p class="muted">Updated: 30 December 2026</p>
+
+      <h2>1. Controller</h2>
+      <p>
+        Andriy Makarevych<br />
+        Lübecker Str. 8<br />
+        50858 Köln<br />
+        Germany<br />
+        Email: <a href="mailto:kontakt@andriy-makarevych.de">kontakt@andriy-makarevych.de</a>
+      </p>
+      <p>Further details are in the <a href="/impressum">Impressum</a>.</p>
+
+      <h2>2. Hosting</h2>
+      <p>todomaps.org runs on a server at Hetzner in Germany. When pages are opened, the server processes technically necessary connection data, in particular IP address, time, requested address, and user agent, in ordinary server logs. The legal basis is Art. 6(1)(f) GDPR. The logs are used for operation and security and are kept only as long as needed for that.</p>
+
+      <h2>3. Use without an account</h2>
+      <p>Without signing in, maps stay in the browser, in IndexedDB on this device. That data does not leave the device. There are no analytics, advertising, or tracking services, and no external fonts or CDNs.</p>
+
+      <h2>4. Sign-in and account</h2>
+      <p>An account is optional. Sign-in uses an email link, Google, or GitHub. The email address and the identifiers needed for sign-in are stored. todomaps does not create a password.</p>
+      <p>After sign-in the server sets the session cookie <code>TODOMAPS_SESSION</code> (HttpOnly) and the cookie <code>XSRF-TOKEN</code> to protect against cross-site form posts. Both cookies are required for sign-in. The legal basis is Art. 6(1)(b) GDPR.</p>
+      <p>Google and GitHub also apply their own privacy notices. todomaps receives the email address and a provider identifier that you allow them to share.</p>
+
+      <h2>5. Email delivery</h2>
+      <p>Sign-in links are sent by email. Brevo (Sendinblue SAS, now Brevo SAS), 17 rue Salneuve, 75017 Paris, France, is the processor. Brevo processes the email address and delivery metadata. The purpose is sending the sign-in link. The legal basis is Art. 6(1)(b) GDPR. Brevo’s privacy notice is at <a href="https://www.brevo.com/legal/privacypolicy/">https://www.brevo.com/legal/privacypolicy/</a>.</p>
+      <p>The todomaps server stores the email address, a hash of the link, and its validity. The link works once and expires after a short time.</p>
+
+      <h2>6. Stored map data</h2>
+      <p>After sign-in, maps can be stored on the server and synced across devices. This includes title, theme, task tree, and version. The legal basis is Art. 6(1)(b) GDPR.</p>
+
+      <h2>7. Publishing</h2>
+      <p>A published map can be read without signing in at a random address <code>/p/…</code>. Anyone who knows the link sees the current map. Publishing can be retracted. After that the address is invalid.</p>
+
+      <h2>8. API tokens and MCP</h2>
+      <p>Personal API tokens are stored only as a hash. The secret is shown once. With a token, an MCP client can read and change your own maps at <code>/mcp</code>.</p>
+
+      <h2>9. Retention and rights</h2>
+      <p>Account data and synced maps stay stored until the account is deleted. In the account you can export the stored data and delete the account together with the server data. Local copies in a browser are separate and can be removed there.</p>
+      <p>You have the rights of access, rectification, erasure, restriction, data portability, and objection, and the right to lodge a complaint with a data protection supervisory authority. Contact: <a href="mailto:kontakt@andriy-makarevych.de">kontakt@andriy-makarevych.de</a>.</p>
+
+      <h2>10. No trackers</h2>
+      <p>todomaps uses no tracking cookies, no audience measurement, and no advertising networks.</p>
+    </main>
+    <footer class="site-footer">
+      <span>todomaps.org</span>
+      <nav aria-label="Legal">
+        <a href="/impressum">Impressum</a>
+        <a href="/privacy">Privacy</a>
+        <a href="/datenschutz" hreflang="de">Datenschutz</a>
+      </nav>
+    </footer>
+    <script type="module" src="/src/site.ts"></script>
+  </body>
+</html>

@@ -4,7 +4,7 @@ import { defineConfig, type Plugin } from "vite";
 
 const apiProxy = process.env.TODOMAPS_API_PROXY ?? "http://127.0.0.1:8080";
 
-const htmlRoutes = new Set(["/app", "/help", "/impressum", "/datenschutz"]);
+const htmlRoutes = new Set(["/app", "/help", "/impressum", "/datenschutz", "/privacy"]);
 
 function prettyHtmlRoutes(): Plugin {
   const rewrite = (req: { url?: string | undefined }, _res: unknown, next: () => void) => {
@@ -62,6 +62,7 @@ function precacheBuiltAssets(): Plugin {
           "/help",
           "/impressum",
           "/datenschutz",
+          "/privacy",
           "/en",
           "/en/",
           "/en.html",
@@ -95,6 +96,7 @@ export default defineConfig({
         help: "help.html",
         impressum: "impressum.html",
         datenschutz: "datenschutz.html",
+        privacy: "privacy.html",
         en: "en.html",
       },
     },
