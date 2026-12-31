@@ -97,8 +97,10 @@ public class McpConfiguration {
                     .orElseThrow()
                     .handler()
                     .call(tools.user(String.valueOf(userId)), request.arguments() == null ? Map.of() : request.arguments());
+        } catch (ToolArgumentException ex) {
+            return toolError(ex.getMessage());
         } catch (IllegalArgumentException ex) {
-            return toolError("Invalid arguments");
+            return toolError("Invalid arguments. Check the tool schema and try again.");
         } catch (RuntimeException ex) {
             String message = ex.getMessage();
             if (ex instanceof org.todomaps.map.MapNotFoundException
