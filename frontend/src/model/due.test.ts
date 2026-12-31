@@ -19,10 +19,13 @@ describe("due dates, priority, and notes", () => {
     setDue(task, "2026-12-30");
     expect(dueStatus(task, "2026-12-31")).toBe("overdue");
     expect(dueBadge(task, "2026-12-31")).toBe("Overdue");
+    expect(dueBadge(task, "2026-12-31", "de")).toBe("Überfällig");
     setDue(task, "2026-12-31", "09:30");
     expect(dueStatus(task, "2026-12-31")).toBe("today");
     expect(dueBadge(task, "2026-12-31")).toBe("Today 09:30");
+    expect(dueBadge(task, "2026-12-31", "de")).toBe("Heute 09:30");
     setDue(task, "2027-01-02");
+    expect(dueBadge(task, "2026-12-31", "de")).toBe("Bald");
     expect(dueStatus(task, "2026-12-31")).toBe("soon");
     setDue(task, "2027-01-10");
     expect(dueStatus(task, "2026-12-31")).toBeNull();

@@ -182,30 +182,35 @@ export class MapView {
       this.nodeLayer.append(group);
       const progress = progressLabel(node);
       const leftTodo = isTodo(node) && node.id !== map.root.id && box.side === "left";
-      let trail = leftTodo ? box.width / 2 - 28 : box.width / 2 - 8;
+      // Left todos right-align the label against the checkbox, so marks sit in
+      // their own slot on the outer left. Other nodes keep marks on the right.
+      let trail = leftTodo ? -box.width / 2 + 8 : box.width / 2 - 8;
+      const markAnchor = leftTodo ? "start" : "end";
       const place = (text: SVGTextElement, label: string) => {
         text.setAttribute("x", String(trail));
+        text.setAttribute("text-anchor", markAnchor);
         group.append(text);
-        trail -= markWidth(label, theme) + 8;
+        const step = markWidth(label, theme) + 8;
+        trail += leftTodo ? step : -step;
       };
       if (progress) {
         const badge = el("text", {
           class: "progress",
           y: "1",
-          "text-anchor": "end",
+          "text-anchor": markAnchor,
           "dominant-baseline": "middle",
         });
         badge.textContent = progress;
         place(badge, progress);
       }
 
-      const due = dueBadge(node, today);
+      const due = dueBadge(node, today, uiLang());
       if (due) {
         const status = dueStatus(node, today) ?? "soon";
         const badge = el("text", {
           class: `due due-${status}`,
           y: "1",
-          "text-anchor": "end",
+          "text-anchor": markAnchor,
           "dominant-baseline": "middle",
         });
         badge.textContent = due;
@@ -215,7 +220,7 @@ export class MapView {
         const mark = el("text", {
           class: `priority priority-${node.priority}`,
           y: "1",
-          "text-anchor": "end",
+          "text-anchor": markAnchor,
           "dominant-baseline": "middle",
         });
         const letter = node.priority[0]!.toUpperCase();
@@ -226,7 +231,7 @@ export class MapView {
         const mark = el("text", {
           class: "note-mark",
           y: "1",
-          "text-anchor": "end",
+          "text-anchor": markAnchor,
           "dominant-baseline": "middle",
         });
         mark.textContent = "·";
