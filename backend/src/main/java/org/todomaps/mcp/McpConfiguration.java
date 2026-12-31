@@ -74,6 +74,13 @@ public class McpConfiguration {
         return McpTransportContext.EMPTY;
     }
 
+    private static io.modelcontextprotocol.spec.McpSchema.CallToolResult toolError(String message) {
+        return io.modelcontextprotocol.spec.McpSchema.CallToolResult.builder()
+                .isError(true)
+                .content(java.util.List.of(io.modelcontextprotocol.spec.McpSchema.TextContent.builder(message).build()))
+                .build();
+    }
+
     private static io.modelcontextprotocol.spec.McpSchema.CallToolResult call(
             McpTools tools, McpTransportContext context, CallToolRequest request) {
         Object userId = context.get("userId");
@@ -90,14 +97,16 @@ public class McpConfiguration {
                     .orElseThrow()
                     .handler()
                     .call(tools.user(String.valueOf(userId)), request.arguments() == null ? Map.of() : request.arguments());
+        } catch (IllegalArgumentException ex) {
+            return toolError("Invalid arguments");
         } catch (RuntimeException ex) {
-            return io.modelcontextprotocol.spec.McpSchema.CallToolResult.builder()
-                    .isError(true)
-                    .content(java.util.List.of(
-                            io.modelcontextprotocol.spec.McpSchema.TextContent.builder(
-                                            ex.getMessage() == null ? "Request failed" : ex.getMessage())
-                                    .build()))
-                    .build();
+            String message = ex.getMessage();
+            if (ex instanceof org.todomaps.map.MapNotFoundException
+                    || ex instanceof org.todomaps.entitlement.EntitlementDeniedException
+                    || ex instanceof org.todomaps.account.AccountNotFoundException) {
+                return toolError(message == null || message.isBlank() ? "Request failed" : message);
+            }
+            return toolError("Request failed");
         }
     }
 }

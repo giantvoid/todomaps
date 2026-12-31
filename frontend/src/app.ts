@@ -14,7 +14,6 @@ import {
   moveNode,
   renameNode,
   searchNodes,
-  syncTitleFromRoot,
   toggleCollapsed,
   toggleDone,
   type DropPlace,
@@ -88,6 +87,7 @@ export class App {
   private camera: Camera = { panX: 0, panY: 0, zoom: 1 };
   private saveTimer = 0;
   private editing = false;
+  private renamingMap = false;
   private session: MeResponse | null = null;
   private syncing = false;
   private conflict: { local: MindMap; server: MindMap } | null = null;
@@ -149,7 +149,7 @@ export class App {
 
   private bindUi(): void {
     $("map-add").addEventListener("click", () => void this.createMap());
-    $("map-rename").addEventListener("click", () => this.beginEdit(this.map?.root.id ?? null, true));
+    $("map-rename").addEventListener("click", () => this.beginMapRename());
     $("map-delete").addEventListener("click", () => void this.deleteCurrentMap());
     $("map-select").addEventListener("change", (event) => {
       const id = (event.target as HTMLSelectElement).value;
@@ -276,7 +276,6 @@ export class App {
   private touch(): void {
     if (!this.map) return;
     this.map.updatedAt = nowIso();
-    syncTitleFromRoot(this.map);
     this.scheduleSave();
     this.fillMapSelect();
     this.render();
@@ -642,6 +641,12 @@ export class App {
     this.render();
   }
 
+  private beginMapRename(): void {
+    if (!this.map) return;
+    this.renamingMap = true;
+    this.beginEdit(this.map.root.id, true, this.map.title);
+  }
+
   private beginEdit(id: string | null, selectAll = true, seed?: string): void {
     if (!this.map || !id) return;
     const node = findNode(this.map.root, id);
@@ -677,9 +682,17 @@ export class App {
     const editor = $("node-editor") as HTMLInputElement;
     const node = findNode(this.map.root, this.selectedId);
     const next = editor.value.trim();
+    const renaming = this.renamingMap;
     this.editing = false;
+    this.renamingMap = false;
     editor.style.display = "none";
-    if (node && next !== node.text) {
+    if (renaming && next && next !== this.map.title) {
+      this.snapshot();
+      this.map.title = next;
+      const index = this.maps.findIndex((item) => item.id === this.map!.id);
+      if (index >= 0) this.maps[index] = cloneMap(this.map);
+      this.touch();
+    } else if (!renaming && node && next !== node.text) {
       this.snapshot();
       renameNode(node, next || node.text);
       this.touch();
@@ -691,6 +704,7 @@ export class App {
 
   private cancelEdit(): void {
     this.editing = false;
+    this.renamingMap = false;
     const editor = $("node-editor") as HTMLInputElement;
     editor.style.display = "none";
     this.render();

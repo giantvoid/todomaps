@@ -9,16 +9,21 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.http.HttpStatus;
 import org.todomaps.account.UserAccount;
 import org.todomaps.token.ApiTokenService;
+import org.todomaps.web.ApiErrorWriter;
+import tools.jackson.databind.ObjectMapper;
 
 @Component
 public class BearerTokenFilter extends OncePerRequestFilter {
 
     private final ApiTokenService tokens;
+    private final ObjectMapper objectMapper;
 
-    public BearerTokenFilter(ApiTokenService tokens) {
+    public BearerTokenFilter(ApiTokenService tokens, ObjectMapper objectMapper) {
         this.tokens = tokens;
+        this.objectMapper = objectMapper;
     }
 
     @Override
@@ -30,7 +35,11 @@ public class BearerTokenFilter extends OncePerRequestFilter {
         if (header != null && header.regionMatches(true, 0, "Bearer ", 0, 7) && !sessionUser) {
             UserAccount user = tokens.authenticate(header.substring(7).trim());
             if (user == null) {
-                response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Invalid API token");
+                if (request.getRequestURI().startsWith("/mcp")) {
+                    ApiErrorWriter.writeJsonRpc(response, 401, -32001, "Invalid API token");
+                } else {
+                    ApiErrorWriter.writeProblem(response, objectMapper, HttpStatus.UNAUTHORIZED, "Invalid API token");
+                }
                 return;
             }
             TodomapsPrincipal principal = new TodomapsPrincipal(user.getId(), user.getEmail());

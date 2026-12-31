@@ -1,45 +1,87 @@
 package org.todomaps.web;
 
-import java.util.Map;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 import org.todomaps.account.AccountNotFoundException;
 import org.todomaps.auth.InvalidMagicLinkException;
 import org.todomaps.auth.UnauthenticatedException;
 import org.todomaps.entitlement.EntitlementDeniedException;
 import org.todomaps.map.MapConflictException;
-import org.todomaps.map.MapDtos;
 import org.todomaps.map.MapNotFoundException;
 
 @RestControllerAdvice
 public class ApiExceptionHandler {
 
+    private static final Logger log = LoggerFactory.getLogger(ApiExceptionHandler.class);
+
     @ExceptionHandler(MapConflictException.class)
-    ResponseEntity<MapDtos.ConflictResponse> conflict(MapConflictException ex) {
-        return ResponseEntity.status(HttpStatus.CONFLICT)
-                .body(new MapDtos.ConflictResponse(ex.getMessage(), ex.getServer()));
+    ResponseEntity<ProblemDetail> conflict(MapConflictException ex) {
+        ProblemDetail problem = problem(HttpStatus.CONFLICT, "Conflict", ex.getMessage());
+        problem.setProperty("server", ex.getServer());
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(problem);
     }
 
-    @ExceptionHandler({MapNotFoundException.class, AccountNotFoundException.class})
-    ResponseEntity<Map<String, String>> notFound(RuntimeException ex) {
-        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", ex.getMessage()));
+    @ExceptionHandler({MapNotFoundException.class, AccountNotFoundException.class, NoResourceFoundException.class})
+    ResponseEntity<ProblemDetail> notFound(Exception ex) {
+        String detail = ex instanceof NoResourceFoundException ? "Not found" : safe(ex.getMessage(), "Not found");
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(problem(HttpStatus.NOT_FOUND, "Not found", detail));
     }
 
-    @ExceptionHandler({InvalidMagicLinkException.class, IllegalArgumentException.class, MethodArgumentNotValidException.class})
-    ResponseEntity<Map<String, String>> badRequest(Exception ex) {
-        return ResponseEntity.badRequest().body(Map.of("message", ex.getMessage()));
+    @ExceptionHandler({
+        InvalidMagicLinkException.class,
+        IllegalArgumentException.class,
+        MethodArgumentNotValidException.class,
+        MethodArgumentTypeMismatchException.class,
+        HttpMessageNotReadableException.class,
+        HttpRequestMethodNotSupportedException.class
+    })
+    ResponseEntity<ProblemDetail> badRequest(Exception ex) {
+        String detail = ex instanceof InvalidMagicLinkException ? safe(ex.getMessage(), "Invalid request") : "Invalid request";
+        if (ex instanceof HttpMessageNotReadableException) {
+            detail = "Malformed JSON";
+        }
+        return ResponseEntity.badRequest().body(problem(HttpStatus.BAD_REQUEST, "Bad request", detail));
     }
 
     @ExceptionHandler(UnauthenticatedException.class)
-    ResponseEntity<Map<String, String>> unauthorized(UnauthenticatedException ex) {
-        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("message", ex.getMessage()));
+    ResponseEntity<ProblemDetail> unauthorized(UnauthenticatedException ex) {
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                .body(problem(HttpStatus.UNAUTHORIZED, "Unauthorized", safe(ex.getMessage(), "Sign in required")));
     }
 
     @ExceptionHandler(EntitlementDeniedException.class)
-    ResponseEntity<Map<String, String>> forbidden(EntitlementDeniedException ex) {
-        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", ex.getMessage()));
+    ResponseEntity<ProblemDetail> forbidden(EntitlementDeniedException ex) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .body(problem(HttpStatus.FORBIDDEN, "Forbidden", safe(ex.getMessage(), "Forbidden")));
+    }
+
+    @ExceptionHandler(Exception.class)
+    ResponseEntity<ProblemDetail> unexpected(Exception ex) {
+        log.error("Unhandled request failure", ex);
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                .body(problem(HttpStatus.INTERNAL_SERVER_ERROR, "Internal server error", "Request failed"));
+    }
+
+    static ProblemDetail problem(HttpStatus status, String title, String detail) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);
+        problem.setTitle(title);
+        return problem;
+    }
+
+    private static String safe(String message, String fallback) {
+        if (message == null || message.isBlank()) {
+            return fallback;
+        }
+        return message;
     }
 }

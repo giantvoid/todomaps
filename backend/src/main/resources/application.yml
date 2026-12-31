@@ -25,6 +25,14 @@ spring:
     properties:
       mail.smtp.auth: ${TODOMAPS_SMTP_AUTH:false}
       mail.smtp.starttls.enable: ${TODOMAPS_SMTP_STARTTLS:false}
+  mvc:
+    problemdetails:
+      enabled: true
+  web:
+    error:
+      include-stacktrace: never
+      include-message: never
+      include-exception: false
 
 server:
   port: ${TODOMAPS_PORT:8080}
@@ -37,6 +45,10 @@ server:
         secure: ${TODOMAPS_COOKIE_SECURE:false}
         same-site: lax
   forward-headers-strategy: framework
+  error:
+    include-stacktrace: never
+    include-message: never
+    include-exception: false
 
 management:
   endpoints:

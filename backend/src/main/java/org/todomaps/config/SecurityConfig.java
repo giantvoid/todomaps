@@ -3,6 +3,7 @@ package org.todomaps.config;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.web.SecurityFilterChain;
@@ -13,6 +14,8 @@ import org.todomaps.auth.BearerTokenFilter;
 import org.todomaps.auth.LinkingOAuth2UserService;
 import org.todomaps.auth.LinkingOidcUserService;
 import org.todomaps.auth.OAuthLoginSuccessHandler;
+import org.todomaps.web.ApiErrorWriter;
+import tools.jackson.databind.ObjectMapper;
 
 @Configuration
 public class SecurityConfig {
@@ -23,7 +26,8 @@ public class SecurityConfig {
             LinkingOAuth2UserService oauth2UserService,
             LinkingOidcUserService oidcUserService,
             OAuthLoginSuccessHandler successHandler,
-            BearerTokenFilter bearerTokenFilter) throws Exception {
+            BearerTokenFilter bearerTokenFilter,
+            ObjectMapper objectMapper) throws Exception {
         CookieCsrfTokenRepository csrfRepository = CookieCsrfTokenRepository.withHttpOnlyFalse();
         csrfRepository.setCookieName("XSRF-TOKEN");
         CsrfTokenRequestAttributeHandler csrfHandler = new CsrfTokenRequestAttributeHandler();
@@ -69,13 +73,23 @@ public class SecurityConfig {
                         .deleteCookies("TODOMAPS_SESSION"))
                 .httpBasic(AbstractHttpConfigurer::disable)
                 .formLogin(AbstractHttpConfigurer::disable)
-                .exceptionHandling(ex -> ex.authenticationEntryPoint((request, response, authException) -> {
-                    if (request.getRequestURI().startsWith("/api/") || request.getRequestURI().startsWith("/mcp")) {
-                        response.sendError(401, "Sign in required");
-                    } else {
-                        response.sendRedirect("/login");
-                    }
-                }));
+                .exceptionHandling(ex -> ex
+                        .authenticationEntryPoint((request, response, authException) -> {
+                            if (request.getRequestURI().startsWith("/mcp")) {
+                                ApiErrorWriter.writeJsonRpc(response, 401, -32001, "Sign in required");
+                            } else if (request.getRequestURI().startsWith("/api/")) {
+                                ApiErrorWriter.writeProblem(response, objectMapper, HttpStatus.UNAUTHORIZED, "Sign in required");
+                            } else {
+                                response.sendRedirect("/login");
+                            }
+                        })
+                        .accessDeniedHandler((request, response, denied) -> {
+                            if (request.getRequestURI().startsWith("/mcp")) {
+                                ApiErrorWriter.writeJsonRpc(response, 403, -32001, "Forbidden");
+                            } else {
+                                ApiErrorWriter.writeProblem(response, objectMapper, HttpStatus.FORBIDDEN, "Forbidden");
+                            }
+                        }));
         return http.build();
     }
 }
