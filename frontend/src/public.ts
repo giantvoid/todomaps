@@ -107,6 +107,7 @@ export async function startPublicMap(slug: string): Promise<void> {
       if (changed) {
         render();
         if (fitView) fit();
+        canvas.classList.add("ready");
       }
     } catch {
       status.textContent = "Could not load this map.";

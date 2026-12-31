@@ -141,6 +141,7 @@ After=network.target postgresql.service
 User=todomaps
 Group=todomaps
 EnvironmentFile=/etc/todomaps/todomaps.env
+Environment=SPRING_PROFILES_ACTIVE=prod
 ExecStart=/usr/bin/java -jar /opt/todomaps/todomaps-backend.jar
 Restart=on-failure
 SuccessExitStatus=143
@@ -153,6 +154,8 @@ sudo systemctl enable todomaps
 echo 'deploy ALL=NOPASSWD: /bin/systemctl restart todomaps' | sudo tee /etc/sudoers.d/todomaps
 sudo chmod 440 /etc/sudoers.d/todomaps
 ```
+
+The default `prod` profile turns off `/api/openapi` and `/api/docs`. Set `TODOMAPS_API_DOCS_ENABLED=true` in the env file only if those pages should be reachable again. Local development uses `SPRING_PROFILES_ACTIVE=local`, which leaves the docs enabled.
 
 The first jar arrives with the GitHub deploy. Until then the service stays stopped. After the first successful backend deploy:
 

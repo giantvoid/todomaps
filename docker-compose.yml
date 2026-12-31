@@ -39,6 +39,7 @@ services:
       TODOMAPS_PUBLIC_URL: http://localhost:5173
       TODOMAPS_MAIL_FROM: todomaps@localhost
       TODOMAPS_COOKIE_SECURE: "false"
+      SPRING_PROFILES_ACTIVE: local
     ports:
       - "8080:8080"
 
