@@ -157,7 +157,7 @@ sudo chmod 440 /etc/sudoers.d/todomaps
 
 The default `prod` profile turns off `/api/openapi` and `/api/docs`. Set `TODOMAPS_API_DOCS_ENABLED=true` in the env file only if those pages should be reachable again. Local development uses `SPRING_PROFILES_ACTIVE=local`, which leaves the docs enabled.
 
-Sign-in sessions are stored in PostgreSQL and the `TODOMAPS_SESSION` cookie lasts 30 days, renewed on later requests. Flyway creates the session tables on the next backend start. No extra env variable or manual SQL step is required. `TODOMAPS_COOKIE_SECURE=true` stays required in production so the cookie is marked Secure.
+Sign-in sessions are stored in PostgreSQL and the `TODOMAPS_SESSION` cookie lasts 30 days, renewed on later requests. Flyway creates the session tables on the next backend start. No extra env variable or manual SQL step is required. The `prod` profile marks the session cookie Secure even when `TODOMAPS_COOKIE_SECURE` is unset. Local development keeps the cookie insecure unless that variable is set.
 
 The first jar arrives with the GitHub deploy. Until then the service stays stopped. After the first successful backend deploy:
 
