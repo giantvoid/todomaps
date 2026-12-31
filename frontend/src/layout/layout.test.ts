@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { addChild, createEmptyMap } from "../model/tree";
 import { estimateMeasure } from "../render/measure";
-import { layoutMap } from "./layout";
+import { assignMissingRootSides, layoutMap } from "./layout";
 
 describe("layoutMap", () => {
   it("places the root at the origin and balances first-level branches", () => {
@@ -40,6 +40,23 @@ describe("layoutMap", () => {
     const elapsed = performance.now() - started;
     expect(layout.nodes.size).toBe(2001);
     expect(elapsed).toBeLessThan(50);
+  });
+
+  it("keeps a stored branch side after the branch collapses", () => {
+    const map = createEmptyMap("Root");
+    const heavy = addChild(map.root, "Heavy");
+    const light = addChild(map.root, "Light");
+    for (let i = 0; i < 6; i += 1) addChild(heavy, `Task ${i}`);
+    assignMissingRootSides(map.root, estimateMeasure);
+    const before = layoutMap(map.root, { hideDone: false, measure: estimateMeasure });
+    const heavySide = before.nodes.get(heavy.id)?.side;
+    const lightSide = before.nodes.get(light.id)?.side;
+    expect(heavySide === "left" || heavySide === "right").toBe(true);
+    expect(lightSide).not.toBe(heavySide);
+    heavy.collapsed = true;
+    const after = layoutMap(map.root, { hideDone: false, measure: estimateMeasure });
+    expect(after.nodes.get(heavy.id)?.side).toBe(heavySide);
+    expect(after.nodes.get(light.id)?.side).toBe(lightSide);
   });
 
   it("does not layout children of a collapsed group", () => {

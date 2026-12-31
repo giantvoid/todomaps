@@ -18,6 +18,7 @@ export interface MapNode {
   dueTime?: string;
   priority?: Exclude<Priority, "none">;
   note?: string;
+  side?: "left" | "right";
 }
 
 export interface MindMap {

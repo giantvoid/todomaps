@@ -16,6 +16,7 @@ export function createNode(text = "", partial: Partial<MapNode> = {}): MapNode {
     children: partial.children ?? [],
   };
   applyNodeMeta(node, partial);
+  if (partial.side === "left" || partial.side === "right") node.side = partial.side;
   return node;
 }
 
@@ -105,6 +106,7 @@ export function cloneNode(node: MapNode): MapNode {
     children: node.children.map(cloneNode),
   };
   applyNodeMeta(copy, node);
+  if (node.side === "left" || node.side === "right") copy.side = node.side;
   return copy;
 }
 
@@ -212,6 +214,8 @@ export function moveNode(
     target.children.push(node);
     target.done = false;
     target.collapsed = false;
+    if (target.id === root.id) keepRootSide(node);
+    else delete node.side;
     return true;
   }
 
@@ -228,6 +232,77 @@ export function moveNode(
   if (place === "after") insertAt += 1;
   newParent.children.splice(insertAt, 0, node);
   newParent.done = false;
+  if (newParent.id === root.id) {
+    if (target.side === "left" || target.side === "right") node.side = target.side;
+    else keepRootSide(node);
+  } else {
+    delete node.side;
+  }
+  return true;
+}
+
+function keepRootSide(node: MapNode): void {
+  if (node.side !== "left" && node.side !== "right") delete node.side;
+}
+
+export function reorderSibling(root: MapNode, nodeId: string, delta: -1 | 1): boolean {
+  const parent = findParent(root, nodeId);
+  if (!parent) return false;
+  const index = parent.children.findIndex((child) => child.id === nodeId);
+  const next = index + delta;
+  if (index < 0 || next < 0 || next >= parent.children.length) return false;
+  const current = parent.children[index];
+  const swap = parent.children[next];
+  if (!current || !swap) return false;
+  parent.children[index] = swap;
+  parent.children[next] = current;
+  return true;
+}
+
+export function indentNode(root: MapNode, nodeId: string): boolean {
+  const parent = findParent(root, nodeId);
+  if (!parent) return false;
+  const index = parent.children.findIndex((child) => child.id === nodeId);
+  if (index <= 0) return false;
+  const node = parent.children[index];
+  const previous = parent.children[index - 1];
+  if (!node || !previous) return false;
+  parent.children.splice(index, 1);
+  previous.children.push(node);
+  previous.done = false;
+  previous.collapsed = false;
+  delete node.side;
+  normalizeAfterStructureChange(parent);
+  return true;
+}
+
+export function outdentNode(root: MapNode, nodeId: string): boolean {
+  const parent = findParent(root, nodeId);
+  if (!parent || parent.id === root.id) return false;
+  const grand = findParent(root, parent.id);
+  if (!grand) return false;
+  const index = parent.children.findIndex((child) => child.id === nodeId);
+  const parentIndex = grand.children.findIndex((child) => child.id === parent.id);
+  if (index < 0 || parentIndex < 0) return false;
+  const node = parent.children[index];
+  if (!node) return false;
+  parent.children.splice(index, 1);
+  grand.children.splice(parentIndex + 1, 0, node);
+  normalizeAfterStructureChange(parent);
+  grand.done = false;
+  if (grand.id === root.id) {
+    if (parent.side === "left" || parent.side === "right") node.side = parent.side;
+    else delete node.side;
+  } else {
+    delete node.side;
+  }
+  return true;
+}
+
+export function setRootSide(root: MapNode, nodeId: string, side: "left" | "right"): boolean {
+  const node = root.children.find((child) => child.id === nodeId);
+  if (!node || node.side === side) return false;
+  node.side = side;
   return true;
 }
 

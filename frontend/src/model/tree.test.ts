@@ -7,9 +7,13 @@ import {
   isDone,
   isTodo,
   leafStats,
+  indentNode,
   moveNode,
+  outdentNode,
   progressLabel,
+  reorderSibling,
   setNodeDone,
+  setRootSide,
   toggleDone,
 } from "./tree";
 
@@ -96,5 +100,27 @@ describe("todo/group rules", () => {
     expect(left.children).toHaveLength(0);
     expect(isTodo(left)).toBe(true);
     expect(right.children.map((child) => child.text)).toEqual(["Leaf"]);
+  });
+
+  it("reorders, indents, outdents, and switches a top-level side", () => {
+    const map = createEmptyMap("Root");
+    const left = addChild(map.root, "Left");
+    const right = addChild(map.root, "Right");
+    const leaf = addChild(left, "Leaf");
+    left.side = "left";
+    right.side = "right";
+    expect(reorderSibling(map.root, right.id, -1)).toBe(true);
+    expect(map.root.children.map((child) => child.text)).toEqual(["Right", "Left"]);
+    expect(indentNode(map.root, leaf.id)).toBe(false);
+    expect(outdentNode(map.root, leaf.id)).toBe(true);
+    expect(map.root.children.map((child) => child.text)).toEqual(["Right", "Left", "Leaf"]);
+    expect(leaf.side).toBe("left");
+    expect(indentNode(map.root, leaf.id)).toBe(true);
+    expect(left.children.map((child) => child.text)).toEqual(["Leaf"]);
+    expect(leaf.side).toBeUndefined();
+    expect(setRootSide(map.root, right.id, "left")).toBe(true);
+    expect(right.side).toBe("left");
+    expect(moveNode(map.root, leaf.id, right.id, "before")).toBe(true);
+    expect(leaf.side).toBe("left");
   });
 });

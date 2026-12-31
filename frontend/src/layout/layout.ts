@@ -6,6 +6,7 @@ export type Side = "left" | "right" | "center";
 export interface Size {
   width: number;
   height: number;
+  lines: string[];
 }
 
 export interface LaidOutNode {
@@ -16,6 +17,7 @@ export interface LaidOutNode {
   height: number;
   side: Side;
   depth: number;
+  lines: string[];
 }
 
 export interface LaidOutEdge {
@@ -47,10 +49,6 @@ interface Subtree {
 const DEFAULT_H_GAP = 56;
 const DEFAULT_V_GAP = 14;
 
-function subtreeWeight(tree: Subtree): number {
-  return Math.max(1, tree.height);
-}
-
 function buildSubtree(
   node: MapNode,
   hideDone: boolean,
@@ -73,24 +71,79 @@ function buildSubtree(
   };
 }
 
-function assignRootSides(children: Subtree[]): { left: Subtree[]; right: Subtree[] } {
-  const left: Subtree[] = [];
-  const right: Subtree[] = [];
+function fullSubtreeHeight(
+  node: MapNode,
+  measure: (node: MapNode) => Size,
+  vGap: number,
+): number {
+  const size = measure(node);
+  if (node.children.length === 0) return size.height;
+  const childrenHeight =
+    node.children.reduce((sum, child) => sum + fullSubtreeHeight(child, measure, vGap), 0) +
+    vGap * (node.children.length - 1);
+  return Math.max(size.height, childrenHeight);
+}
+
+export function planRootSides(
+  root: MapNode,
+  measure: (node: MapNode) => Size,
+  vGap = DEFAULT_V_GAP,
+): Map<string, "left" | "right"> {
+  const sideOf = new Map<string, "left" | "right">();
   let leftWeight = 0;
   let rightWeight = 0;
-  const ranked = [...children].sort((a, b) => subtreeWeight(b) - subtreeWeight(a));
-  const sideOf = new Map<string, "left" | "right">();
-  for (const child of ranked) {
-    if (rightWeight <= leftWeight) {
-      sideOf.set(child.node.id, "right");
-      rightWeight += subtreeWeight(child);
+  const missing: MapNode[] = [];
+  for (const child of root.children) {
+    if (child.side === "left" || child.side === "right") {
+      sideOf.set(child.id, child.side);
+      const weight = Math.max(1, fullSubtreeHeight(child, measure, vGap));
+      if (child.side === "left") leftWeight += weight;
+      else rightWeight += weight;
     } else {
-      sideOf.set(child.node.id, "left");
-      leftWeight += subtreeWeight(child);
+      missing.push(child);
     }
   }
+  const ranked = [...missing].sort(
+    (a, b) => fullSubtreeHeight(b, measure, vGap) - fullSubtreeHeight(a, measure, vGap),
+  );
+  for (const child of ranked) {
+    const weight = Math.max(1, fullSubtreeHeight(child, measure, vGap));
+    if (rightWeight <= leftWeight) {
+      sideOf.set(child.id, "right");
+      rightWeight += weight;
+    } else {
+      sideOf.set(child.id, "left");
+      leftWeight += weight;
+    }
+  }
+  return sideOf;
+}
+
+export function assignMissingRootSides(
+  root: MapNode,
+  measure: (node: MapNode) => Size,
+  vGap = DEFAULT_V_GAP,
+): boolean {
+  const planned = planRootSides(root, measure, vGap);
+  let changed = false;
+  for (const child of root.children) {
+    const side = planned.get(child.id);
+    if (side && child.side !== side) {
+      child.side = side;
+      changed = true;
+    }
+  }
+  return changed;
+}
+
+function assignRootSides(
+  children: Subtree[],
+  sides: Map<string, "left" | "right">,
+): { left: Subtree[]; right: Subtree[] } {
+  const left: Subtree[] = [];
+  const right: Subtree[] = [];
   for (const child of children) {
-    if (sideOf.get(child.node.id) === "left") left.push(child);
+    if (sides.get(child.node.id) === "left") left.push(child);
     else right.push(child);
   }
   return { left, right };
@@ -115,6 +168,7 @@ function placeSubtree(
     height: tree.size.height,
     side,
     depth,
+    lines: tree.size.lines,
   });
 
   if (tree.children.length === 0) return;
@@ -155,9 +209,10 @@ export function layoutMap(root: MapNode, options: LayoutOptions): LayoutResult {
     height: tree.size.height,
     side: "center",
     depth: 0,
+    lines: tree.size.lines,
   });
 
-  const { left, right } = assignRootSides(tree.children);
+  const { left, right } = assignRootSides(tree.children, planRootSides(root, options.measure, vGap));
 
   const placeSide = (list: Subtree[], side: "left" | "right") => {
     if (list.length === 0) return;

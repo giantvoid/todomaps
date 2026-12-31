@@ -27,6 +27,17 @@ describe("sync maps", () => {
     expect(remote.version).toBe(3);
     expect(remote.publishSlug).toBe("abcd2345efgh");
     expect(sameContent(local, remote)).toBe(true);
+    const branch = { ...local.root, children: [{ ...local.root, id: "branch", text: "Branch", children: [], side: "right" as const }] };
+    expect(remoteToMap({
+      id: local.id,
+      title: local.title,
+      theme: local.theme,
+      hideDone: local.hideDone,
+      version: 4,
+      root: branch,
+      createdAt: local.createdAt,
+      updatedAt: local.updatedAt,
+    }).root.children[0]?.side).toBe("right");
     remote.title = "Other";
     expect(sameContent(local, remote)).toBe(false);
   });

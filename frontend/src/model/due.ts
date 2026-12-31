@@ -175,6 +175,8 @@ export function revealNode(root: MapNode, id: string): boolean {
 
 export function normalizeTree(node: MapNode): void {
   applyNodeMeta(node, node);
+  if (node.side === "left" || node.side === "right") node.side = node.side;
+  else delete node.side;
   for (const child of node.children) normalizeTree(child);
 }
 

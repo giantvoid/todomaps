@@ -141,8 +141,9 @@ class McpToolsTest {
 
         JsonNode second = ok(owner, "add_child", Map.of("mapId", mapId, "parentId", rootId, "text", "Mail"));
         String mailId = second.get("root").get("children").get(1).get("id").asString();
-        JsonNode moved = ok(owner, "move_node", Map.of("mapId", mapId, "nodeId", mailId, "parentId", rootId, "position", 0));
+        JsonNode moved = ok(owner, "move_node", Map.of("mapId", mapId, "nodeId", mailId, "parentId", rootId, "position", 0, "side", "left"));
         assertEquals(mailId, moved.get("root").get("children").get(0).get("id").asString());
+        assertEquals("left", moved.get("root").get("children").get(0).get("side").asString());
         assertEquals(callId, moved.get("root").get("children").get(1).get("id").asString());
         assertError(owner, "move_node", Map.of("mapId", mapId, "nodeId", "missing", "parentId", rootId), "Node not found");
         assertError(other, "move_node", Map.of("mapId", mapId, "nodeId", mailId, "parentId", rootId), "Map not found");

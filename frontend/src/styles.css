@@ -156,6 +156,26 @@ html, body, #app, #stage {
   user-select: none;
 }
 .progress, .twisty, .due, .priority, .note-mark { fill: var(--muted); font-size: 11px; }
+.twisty-hit {
+  fill: transparent;
+  stroke: none;
+  cursor: pointer;
+  pointer-events: all;
+}
+.node.group:hover .twisty,
+.twisty-hit:hover + .twisty,
+.twisty-hit:focus .twisty {
+  fill: var(--fg);
+}
+.twisty-hit:hover {
+  fill: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+.drop-line {
+  stroke: var(--accent);
+  stroke-width: 3;
+  stroke-linecap: round;
+  pointer-events: none;
+}
 .due { font-weight: 700; }
 .due-overdue { fill: var(--danger); }
 .due-today { fill: var(--accent); }

@@ -36,6 +36,8 @@
           <tr><td>Space</td><td>Toggle done</td></tr>
           <tr><td>Type or F2</td><td>Rename the selected node</td></tr>
           <tr><td>Arrows</td><td>Move the selection</td></tr>
+          <tr><td>Alt+Up / Alt+Down</td><td>Reorder the node among its siblings</td></tr>
+          <tr><td>Alt+Left / Alt+Right</td><td>Outdent or indent. On the left side of the map the directions reverse.</td></tr>
           <tr><td>Delete</td><td>Delete the selected node</td></tr>
           <tr><td>Ctrl+Z / Ctrl+Y</td><td>Undo / redo. The Undo and Redo buttons do the same.</td></tr>
           <tr><td>Ctrl+K</td><td>Search</td></tr>
@@ -45,13 +47,14 @@
       </table>
 
       <h2>Mouse and touch</h2>
-      <p>Drag the canvas to pan. Scroll or pinch to zoom. Drag a node onto another node to reparent it. Click a checkbox to mark a task. Click the twisty to collapse a branch. Hide done hides completed branches. On a phone, the bar at the bottom adds a child or a sibling, edits the selected node, and marks a task done. Double-tap a node to edit it.</p>
+      <p>Drag the canvas to pan. Scroll or pinch to zoom. Drag a node onto another node to make it the last child. Drag onto the gap above or below a sibling to reorder. Drag a top-level branch to the other side of the root to switch sides. A node cannot be dropped into its own branch. Click a checkbox to mark a task. Click the + or − button to collapse or expand a branch. The collapsed node stays in the same place on screen. Hide done hides completed branches. Long labels wrap, and the box grows to fit. On a phone, the bar at the bottom adds a child or a sibling, opens the selected node, and marks a task done. Double-click or double-tap a node to open its details, with the text selected.</p>
+      <p lang="de">Ziehe einen Knoten auf einen anderen, um ihn als letztes Kind einzufügen, oder in die Lücke zwischen Geschwistern, um die Reihenfolge zu ändern. Ein Zweig der ersten Ebene wechselt die Seite, wenn du ihn auf die andere Seite der Wurzel ziehst. Ein Doppelklick öffnet die Knotendetails und markiert den Text. Lange Beschriftungen werden umbrochen.</p>
 
       <h2>Install and offline</h2>
       <p>todomaps can be installed from the browser. After the first visit, the app shell stays available offline. Maps stay in this browser in IndexedDB. Signing in still syncs when the network returns.</p>
 
       <h2>Due dates, priority, and notes</h2>
-      <p>These are free features. Select a node and open Details to set a due date, an optional time, a priority, or a note. Clear due removes the date. Open tasks show a small Overdue, Today, or Soon badge. Today, also called Heute, lists overdue tasks and tasks due today across every map. Week, also called Diese Woche, lists overdue tasks and tasks due from today through Sunday. Click a row to jump to that node.</p>
+      <p>These are free features. Double-click a node, or select it and open Details, to edit the text, a due date, an optional time, a priority, or a note. Enter saves the text and closes the panel. Escape closes it. Clear due removes the date. Open tasks show a small Overdue, Today, or Soon badge. Today, also called Heute, lists overdue tasks and tasks due today across every map. Week, also called Diese Woche, lists overdue tasks and tasks due from today through Sunday. Click a row to jump to that node.</p>
 
       <h2>Undo and trash</h2>
       <p>These are free features. Undo and Redo reverse recent edits on the current map, from the keyboard or the buttons. The history keeps the last 100 edits. Delete moves a node or a map to Trash for 30 days. Open Trash and choose Restore to bring it back. Nodes deleted before their map stay in Trash while the map is there. Restore the map first, then restore those nodes. After 30 days a purge removes expired items. The last remaining map cannot be deleted.</p>
@@ -105,7 +108,7 @@
           <tr><td><code>import_map</code></td><td>Create a map from json, markdown, opml, FreeMind, or XMind content.</td></tr>
         </tbody>
       </table>
-      <p>Every change bumps the map version, so an open editor and a published page pick up the new tree. <code>move_node</code> uses a zero-based <code>position</code> among the new parent's children after the node is removed from its old place. Omit <code>position</code> to append.</p>
+      <p>Every change bumps the map version, so an open editor and a published page pick up the new tree. <code>move_node</code> uses a zero-based <code>position</code> among the new parent's children after the node is removed from its old place. Omit <code>position</code> to append. When the new parent is the root, optional <code>side</code> is <code>left</code> or <code>right</code>.</p>
 
       <h2>REST API</h2>
       <p>The same token works for the REST API. Replace <code>tm_your_token</code> with the secret from Account.</p>
@@ -178,7 +181,7 @@ curl https://todomaps.org/api/public/maps/publicslug12</code></pre>
             <tr><td><code>import_map</code></td><td>Eine Karte aus json, markdown, opml, FreeMind oder XMind anlegen.</td></tr>
           </tbody>
         </table>
-        <p>Jede Änderung erhöht die Kartenversion, damit ein offener Editor und eine veröffentlichte Seite den neuen Baum übernehmen. <code>move_node</code> verwendet eine nullbasierte <code>position</code> unter den Kindern des neuen Elternknotens, nachdem der Knoten an der alten Stelle entfernt wurde. Ohne <code>position</code> wird angehängt.</p>
+        <p>Jede Änderung erhöht die Kartenversion, damit ein offener Editor und eine veröffentlichte Seite den neuen Baum übernehmen. <code>move_node</code> verwendet eine nullbasierte <code>position</code> unter den Kindern des neuen Elternknotens, nachdem der Knoten an der alten Stelle entfernt wurde. Ohne <code>position</code> wird angehängt. Ist der neue Elternknoten die Wurzel, setzt das optionale <code>side</code> die Seite auf <code>left</code> oder <code>right</code>.</p>
         <p>Dasselbe Token gilt für die REST-API. <code>GET /api/maps</code> listet Karten. <code>GET</code>, <code>PUT</code> und <code>DELETE /api/maps/{id}</code> lesen, ersetzen und löschen eine Karte. Löschen legt die Karte für 30 Tage in den Papierkorb. <code>GET /api/trash</code> listet gelöschte Karten und Knoten, auch Knoten, deren Karte ebenfalls im Papierkorb liegt. Zuerst die Karte wiederherstellen, danach den Knoten. <code>POST /api/trash/{id}/restore</code> stellt einen Eintrag wieder her. <code>PUT</code> muss die aktuelle <code>version</code> senden. Eine veraltete Version liefert 409. Ein Knoten darf <code>due</code> als YYYY-MM-DD, optional <code>dueTime</code> als HH:MM, <code>priority</code> als low, medium oder high und <code>note</code> enthalten. Fehlende oder leere Felder löschen den Wert. Ein ungültiges Datum liefert 400. Veröffentlichen geht mit <code>POST</code> und <code>DELETE /api/maps/{id}/publish</code>. Eine veröffentlichte Karte ist ohne Token unter <code>GET /api/public/maps/{slug}</code> lesbar. <code>GET /api/maps/{id}/export?format=json</code> exportiert json, markdown oder opml. <code>POST /api/maps/import-outline</code> legt eine Karte aus <code>format</code> und <code>content</code> an. FreeMind nutzt das Format freemind. XMind nutzt das Format xmind und Base64-Inhalt.</p>
         <pre><code>curl -H "Authorization: Bearer tm_your_token" https://todomaps.org/api/maps</code></pre>
       </div>

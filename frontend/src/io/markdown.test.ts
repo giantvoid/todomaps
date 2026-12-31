@@ -23,11 +23,13 @@ describe("export and import", () => {
 
   it("round-trips a map through JSON", () => {
     const map = createEmptyMap("JSON map");
-    addChild(map.root, "Task");
+    const task = addChild(map.root, "Task");
+    task.side = "left";
     map.theme = "cyberpunk";
     const imported = jsonToMap(mapToJson(map));
     expect(imported.title).toBe("JSON map");
     expect(imported.theme).toBe("cyberpunk");
     expect(imported.root.children[0]?.text).toBe("Task");
+    expect(imported.root.children[0]?.side).toBe("left");
   });
 });

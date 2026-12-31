@@ -1,7 +1,7 @@
 import { applyNodeMeta } from "./model/due";
 import { isThemeId, type MapNode, type MindMap } from "./model/types";
 import { toggleCollapsed } from "./model/tree";
-import { layoutMap, type LayoutResult } from "./layout/layout";
+import { assignMissingRootSides, layoutMap, type LayoutResult } from "./layout/layout";
 import { measureNode } from "./render/measure";
 import { MapView } from "./render/view";
 import { fetchPublicMap, type PublicMap } from "./sync/api";
@@ -24,6 +24,7 @@ function asNode(raw: unknown): MapNode {
     children,
   };
   applyNodeMeta(node, value);
+  if (value.side === "left" || value.side === "right") node.side = value.side;
   return node;
 }
 
@@ -59,6 +60,7 @@ export async function startPublicMap(slug: string): Promise<void> {
     if (!map) return;
     const theme = THEMES[map.theme];
     applyTheme(theme);
+    assignMissingRootSides(map.root, (node) => measureNode(node, theme));
     layout = layoutMap(map.root, {
       hideDone: map.hideDone,
       measure: (node) => measureNode(node, theme),
@@ -119,13 +121,25 @@ export async function startPublicMap(slug: string): Promise<void> {
 
   canvas.addEventListener("pointerdown", (event) => {
     const target = event.target;
-    if (target instanceof Element && target.classList.contains("twisty") && map) {
+    if (
+      target instanceof Element &&
+      (target.classList.contains("twisty") || target.classList.contains("twisty-hit")) &&
+      map
+    ) {
       const group = target.closest("[data-id]");
       const id = group?.getAttribute("data-id");
       const node = id ? find(map.root, id) : null;
-      if (node) {
+      if (node && layout) {
+        const before = layout.nodes.get(node.id);
+        const screen = before ? { x: panX + before.x * zoom, y: panY + before.y * zoom } : null;
         toggleCollapsed(node);
         render();
+        const after = layout?.nodes.get(node.id);
+        if (screen && after) {
+          panX = screen.x - after.x * zoom;
+          panY = screen.y - after.y * zoom;
+          view.setTransform(panX, panY, zoom);
+        }
         return;
       }
     }

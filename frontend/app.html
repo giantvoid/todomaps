@@ -51,7 +51,7 @@
       <main id="stage">
         <svg id="canvas" tabindex="0" aria-label="Mind map"></svg>
         <input id="node-editor" type="text" maxlength="200" autocomplete="off" spellcheck="false" />
-        <div id="hint">Tab child · Enter sibling · Space done · F2 rename · ? help</div>
+        <div id="hint">Tab child · Enter sibling · Space done · F2 rename · Alt+arrows move · ? help</div>
         <div id="touch-bar">
           <button type="button" id="touch-child">Child</button>
           <button type="button" id="touch-sibling">Sibling</button>
@@ -100,6 +100,7 @@
       </div>
       <aside id="details" hidden>
         <h2>Node</h2>
+        <label>Text <input id="detail-text" type="text" maxlength="200" autocomplete="off" spellcheck="false" /></label>
         <label>Due <input id="detail-due" type="date" /></label>
         <label>Time <input id="detail-time" type="time" /></label>
         <label>Priority
@@ -183,14 +184,17 @@
             <div><dt>Space</dt><dd>Toggle done</dd></div>
             <div><dt>Type / F2</dt><dd>Rename</dd></div>
             <div><dt>Arrows</dt><dd>Move selection</dd></div>
+            <div><dt>Alt+↑ / Alt+↓</dt><dd>Reorder among siblings</dd></div>
+            <div><dt>Alt+← / Alt+→</dt><dd>Outdent or indent. On the left side the directions reverse.</dd></div>
             <div><dt>Delete</dt><dd>Delete node</dd></div>
             <div><dt>Ctrl+Z / Ctrl+Y</dt><dd>Undo / redo</dd></div>
             <div><dt>Ctrl+K</dt><dd>Search</dd></div>
-            <div><dt>Details</dt><dd>Due date, priority, and note</dd></div>
+            <div><dt>Double-click / Details</dt><dd>Text, due date, priority, and note</dd></div>
             <div><dt>?</dt><dd>This help</dd></div>
             <div><dt>+ / −</dt><dd>Collapse or expand</dd></div>
           </dl>
-          <p>Drag a node onto another to reparent. Drag the canvas to pan. Scroll to zoom.</p>
+          <p>Drag a node onto another to reparent, or onto the gap between siblings to reorder. Drop a top-level branch on the other side of the root to switch sides. Drag the canvas to pan. Scroll to zoom.</p>
+          <p lang="de">Alt+Pfeil verschiebt den Knoten. Ein Doppelklick öffnet die Knotendetails. Lange Texte werden umbrochen.</p>
           <p><a href="/help">Full help</a> · <a href="/impressum">Impressum</a> · <a href="/datenschutz">Datenschutz</a></p>
           <button type="button" id="help-close">Close</button>
         </div>
