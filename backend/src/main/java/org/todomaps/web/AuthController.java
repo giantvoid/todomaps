@@ -47,15 +47,21 @@ public class AuthController {
             EntitlementService entitlements,
             TodomapsProperties properties,
             @Value("${TODOMAPS_GOOGLE_CLIENT_ID:}") String googleId,
-            @Value("${TODOMAPS_GITHUB_CLIENT_ID:}") String githubId) {
+            @Value("${TODOMAPS_GOOGLE_CLIENT_SECRET:}") String googleSecret,
+            @Value("${TODOMAPS_GITHUB_CLIENT_ID:}") String githubId,
+            @Value("${TODOMAPS_GITHUB_CLIENT_SECRET:}") String githubSecret) {
         this.magicLinks = magicLinks;
         this.sessionLogin = sessionLogin;
         this.currentUser = currentUser;
         this.identities = identities;
         this.entitlements = entitlements;
         this.properties = properties;
-        this.googleEnabled = googleId != null && !googleId.isBlank();
-        this.githubEnabled = githubId != null && !githubId.isBlank();
+        this.googleEnabled = configured(googleId) && configured(googleSecret);
+        this.githubEnabled = configured(githubId) && configured(githubSecret);
+    }
+
+    private static boolean configured(String value) {
+        return value != null && !value.isBlank();
     }
 
     @GetMapping("/health")
