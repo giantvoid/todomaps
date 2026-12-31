@@ -263,4 +263,6 @@ docker compose up --build
 
 Then open `http://localhost:5173`. Mailpit is at `http://localhost:8025`. Sign in with the magic link from that inbox. Google and GitHub stay hidden until their client id and secret are set.
 
+Production database backups are described in [backup.md](backup.md).
+
 Create an API token in Account, then point an MCP client at `http://localhost:8080/mcp` with `Authorization: Bearer <token>`. The same endpoint is `https://todomaps.org/mcp` in production.

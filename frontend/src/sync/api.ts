@@ -86,6 +86,7 @@ export async function requestMagicLink(email: string): Promise<void> {
     method: "POST",
     body: JSON.stringify({ email }),
   });
+  if (response.status === 429) throw new Error("rate-limited");
   if (!response.ok) throw new Error("Could not send the sign-in link");
 }
 

@@ -43,6 +43,7 @@ import { MapView } from "./render/view";
 import { visibleKey, visibleNodeIds } from "./render/visible";
 import { MapStore, type TrashEntry } from "./storage/db";
 import { customThemesAllowed, premiumBadgeVisible, type Entitlements } from "./sync/entitlements";
+import { magicLinkStatus } from "./sync/magic-status";
 import {
   downloadAccountExport,
   downloadMaps,
@@ -1200,12 +1201,14 @@ export class App {
 
   private async submitMagicLink(): Promise<void> {
     const email = ($("magic-email") as HTMLInputElement).value.trim();
-    $("magic-status").textContent = "Sending…";
+    const language = navigator.language;
+    $("magic-status").textContent = magicLinkStatus(language, "sending");
     try {
       await sendMagicLink(email);
-      $("magic-status").textContent = "Check your email for the sign-in link.";
-    } catch {
-      $("magic-status").textContent = "Could not send the sign-in link.";
+      $("magic-status").textContent = magicLinkStatus(language, "sent");
+    } catch (error) {
+      const limited = error instanceof Error && error.message === "rate-limited";
+      $("magic-status").textContent = magicLinkStatus(language, limited ? "limited" : "failed");
     }
   }
 

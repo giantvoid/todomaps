@@ -44,7 +44,10 @@ server:
         http-only: true
         secure: ${TODOMAPS_COOKIE_SECURE:false}
         same-site: lax
-  forward-headers-strategy: framework
+  forward-headers-strategy: native
+  tomcat:
+    remoteip:
+      internal-proxies: "127\\.0\\.0\\.1|::1|0:0:0:0:0:0:0:1"
   error:
     include-stacktrace: never
     include-message: never
@@ -61,6 +64,19 @@ todomaps:
   public-url: ${TODOMAPS_PUBLIC_URL:http://localhost:5173}
   mail-from: ${TODOMAPS_MAIL_FROM:todomaps@localhost}
   magic-link-ttl: ${TODOMAPS_MAGIC_LINK_TTL:15m}
+  rate-limit:
+    magic-email-limit: 3
+    magic-email-window: 15m
+    magic-ip-limit: 10
+    magic-ip-window: 1h
+    magic-consume-ip-limit: 20
+    magic-consume-ip-window: 15m
+    token-create-limit: 10
+    token-create-window: 1h
+    token-auth-fail-limit: 30
+    token-auth-fail-window: 15m
+    mcp-limit: 120
+    mcp-window: 1m
 
 springdoc:
   api-docs:

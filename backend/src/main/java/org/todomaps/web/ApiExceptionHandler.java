@@ -20,6 +20,7 @@ import org.todomaps.map.InvalidMapException;
 import org.todomaps.map.MapConflictException;
 import org.todomaps.map.MapNotFoundException;
 import org.todomaps.map.TrashRestoreException;
+import org.todomaps.ratelimit.RateLimitExceededException;
 
 @RestControllerAdvice
 public class ApiExceptionHandler {
@@ -77,6 +78,13 @@ public class ApiExceptionHandler {
     ResponseEntity<ProblemDetail> forbidden(EntitlementDeniedException ex) {
         return ResponseEntity.status(HttpStatus.FORBIDDEN)
                 .body(problem(HttpStatus.FORBIDDEN, "Forbidden", safe(ex.getMessage(), "Forbidden")));
+    }
+
+    @ExceptionHandler(RateLimitExceededException.class)
+    ResponseEntity<ProblemDetail> tooMany(RateLimitExceededException ex) {
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .header("Retry-After", Long.toString(ex.retryAfterSeconds()))
+                .body(problem(HttpStatus.TOO_MANY_REQUESTS, "Too many requests", "Too many requests"));
     }
 
     @ExceptionHandler(Exception.class)
