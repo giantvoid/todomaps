@@ -61,6 +61,7 @@ html, body, #app, #stage {
 #toolbar select,
 #help-close,
 #due-close,
+#trash-close,
 #details button,
 #account-close,
 #publish-close,
@@ -223,7 +224,7 @@ html, body, #app, #stage {
   flex: 0 0 auto;
 }
 
-#search, #due, #help, #account, #publish, #conflict {
+#search, #due, #trash, #help, #account, #publish, #conflict {
   position: absolute;
   inset: 0;
   z-index: 10;
@@ -233,7 +234,7 @@ html, body, #app, #stage {
   padding-top: 72px;
 }
 
-#search[hidden], #due[hidden], #details[hidden], #help[hidden], #account[hidden], #publish[hidden], #conflict[hidden], #node-editor[hidden], #public-bar[hidden], #publish-url[hidden], #token-secret[hidden] { display: none !important; }
+#search[hidden], #due[hidden], #trash[hidden], #details[hidden], #help[hidden], #account[hidden], #publish[hidden], #conflict[hidden], #node-editor[hidden], #public-bar[hidden], #publish-url[hidden], #token-secret[hidden] { display: none !important; }
 
 #public-bar {
   display: flex;
@@ -380,6 +381,22 @@ html[data-theme="cyberpunk"] .node.selected .node-bg {
   cursor: pointer;
 }
 #due-results li:hover { color: var(--accent); }
+#trash-list {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  max-height: 50vh;
+  overflow: auto;
+}
+#trash-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+#trash-list .due-meta { display: block; color: var(--muted); font-size: 12px; }
 #due-results .due-meta { display: block; color: var(--muted); font-size: 12px; }
 body.public-map #details, body.public-map #due { display: none !important; }
 

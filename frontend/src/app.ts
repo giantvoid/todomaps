@@ -5,6 +5,7 @@ import {
   addChild,
   addSibling,
   cloneMap,
+  cloneNode,
   createEmptyMap,
   deleteNode,
   findNode,
@@ -28,7 +29,7 @@ import {
   setPriority,
   type DueRange,
 } from "./model/due";
-import { isThemeId, type MindMap, type Priority, type ThemeId } from "./model/types";
+import { isThemeId, type MapNode, type MindMap, type Priority, type ThemeId } from "./model/types";
 import { layoutMap, type LayoutResult } from "./layout/layout";
 import { jsonToMap, mapToJson } from "./io/jsonfmt";
 import { mapToMarkdown, markdownToMap } from "./io/markdown";
@@ -36,7 +37,7 @@ import { migratePocStorage, readPocLocalStorage } from "./io/migrate";
 import { measureNode } from "./render/measure";
 import { MapView } from "./render/view";
 import { visibleKey, visibleNodeIds } from "./render/visible";
-import { MapStore } from "./storage/db";
+import { MapStore, type TrashEntry } from "./storage/db";
 import {
   downloadAccountExport,
   downloadMaps,
@@ -56,6 +57,8 @@ import {
   createToken,
   getRemoteMap,
   listMapVersions,
+  listRemoteTrash,
+  restoreRemoteTrash,
   listTokens,
   publishRemoteMap,
   revokeToken,
@@ -119,6 +122,7 @@ export class App {
   async start(): Promise<void> {
     this.bindUi();
     await this.bootstrap();
+    await this.store.purgeTrash();
     this.render();
     this.fit();
     $("canvas").classList.add("ready");
@@ -169,6 +173,13 @@ export class App {
     $("map-add").addEventListener("click", () => void this.createMap());
     $("map-rename").addEventListener("click", () => this.beginMapRename());
     $("map-delete").addEventListener("click", () => void this.deleteCurrentMap());
+    $("undo-btn").addEventListener("click", () => this.undo());
+    $("redo-btn").addEventListener("click", () => this.redo());
+    $("trash-btn").addEventListener("click", () => void this.toggleTrash(true));
+    $("trash-close").addEventListener("click", () => void this.toggleTrash(false));
+    $("trash").addEventListener("click", (event) => {
+      if (event.target === $("trash")) void this.toggleTrash(false);
+    });
     $("map-select").addEventListener("change", (event) => {
       const id = (event.target as HTMLSelectElement).value;
       void this.switchMap(id);
@@ -295,6 +306,8 @@ export class App {
     ($("map-delete") as HTMLButtonElement).disabled = this.maps.length <= 1;
     ($("hide-done") as HTMLButtonElement).textContent = this.map?.hideDone ? "Show done" : "Hide done";
     if (this.map) ($("theme-select") as HTMLSelectElement).value = this.map.theme;
+    ($("undo-btn") as HTMLButtonElement).disabled = !this.history.canUndo;
+    ($("redo-btn") as HTMLButtonElement).disabled = !this.history.canRedo;
   }
 
   private currentTheme() {
@@ -457,7 +470,7 @@ export class App {
       const place = this.dropPlace(event.clientY, this.dropId);
       this.snapshot();
       const moved = moveNode(this.map.root, this.drag.id, this.dropId, place);
-      if (!moved) this.history.undo(this.map);
+      if (!moved) this.history.discard();
       else this.selectedId = this.drag.id;
       this.touch();
     }
@@ -534,6 +547,10 @@ export class App {
     }
     if (!$("due").hidden) {
       if (event.key === "Escape") this.toggleDue(null);
+      return;
+    }
+    if (!$("trash").hidden) {
+      if (event.key === "Escape") void this.toggleTrash(false);
       return;
     }
     if (!$("help").hidden) {
@@ -616,9 +633,7 @@ export class App {
       if (node.id === this.map.root.id) return;
       event.preventDefault();
       this.snapshot();
-      const next = deleteNode(this.map.root, node.id);
-      this.selectedId = next?.id ?? this.map.root.id;
-      this.touch();
+      void this.trashNode(node);
       return;
     }
     if (event.key === "+" || event.key === "=" || event.key === "-" || event.key === "_") {
@@ -755,19 +770,21 @@ export class App {
 
   private undo(): void {
     if (!this.map) return;
+    const selected = this.selectedId;
     const previous = this.history.undo(this.map);
     if (!previous) return;
     this.map = previous;
-    this.selectedId = this.map.root.id;
+    this.selectedId = selected && findNode(this.map.root, selected) ? selected : this.map.root.id;
     this.touch();
   }
 
   private redo(): void {
     if (!this.map) return;
+    const selected = this.selectedId;
     const next = this.history.redo(this.map);
     if (!next) return;
     this.map = next;
-    this.selectedId = this.map.root.id;
+    this.selectedId = selected && findNode(this.map.root, selected) ? selected : this.map.root.id;
     this.touch();
   }
 
@@ -826,6 +843,14 @@ export class App {
   private async deleteCurrentMap(): Promise<void> {
     if (!this.map || this.maps.length <= 1) return;
     const id = this.map.id;
+    await this.store.putTrash({
+      id: `map:${id}`,
+      kind: "map",
+      mapId: id,
+      title: this.map.title,
+      deletedAt: nowIso(),
+      map: cloneMap(this.map),
+    });
     if (this.session?.authenticated) {
       try {
         await removeRemoteMap(id);
@@ -1066,9 +1091,26 @@ export class App {
       const remote = await downloadMaps();
       const remoteById = new Map(remote.map((map) => [map.id, map]));
       const merged: MindMap[] = [];
+      const trashed = new Set(
+        this.session?.authenticated
+          ? (await listRemoteTrash().catch(() => [])).filter((item) => item.kind === "map").map((item) => item.mapId)
+          : [],
+      );
       for (const local of rewritten) {
         const server = remoteById.get(local.id);
         if (!server) {
+          if (trashed.has(local.id)) {
+            await this.store.putTrash({
+              id: `map:${local.id}`,
+              kind: "map",
+              mapId: local.id,
+              title: local.title,
+              deletedAt: nowIso(),
+              map: cloneMap(local),
+            });
+            await this.store.deleteMap(local.id);
+            continue;
+          }
           merged.push(local);
           continue;
         }
@@ -1362,6 +1404,140 @@ export class App {
     setDue(node, null);
     this.touch();
     this.keepSelectionClearOfDetails();
+  }
+
+  private async trashNode(node: MapNode): Promise<void> {
+    if (!this.map) return;
+    const parent = findParent(this.map.root, node.id);
+    if (!parent) return;
+    const position = parent.children.findIndex((child) => child.id === node.id);
+    const removed = cloneNode(node);
+    const next = deleteNode(this.map.root, node.id);
+    this.selectedId = next?.id ?? this.map.root.id;
+    await this.store.putTrash({
+      id: `node:${this.map.id}:${removed.id}:${Date.now()}`,
+      kind: "node",
+      mapId: this.map.id,
+      mapTitle: this.map.title,
+      title: removed.text || "(empty)",
+      parentId: parent.id,
+      position: Math.max(0, position),
+      deletedAt: nowIso(),
+      node: removed,
+    });
+    this.touch();
+  }
+
+  private async toggleTrash(open: boolean): Promise<void> {
+    $("trash").hidden = !open;
+    if (!open) {
+      $("canvas").focus();
+      return;
+    }
+    await this.persist();
+    await this.renderTrash();
+  }
+
+  private async renderTrash(): Promise<void> {
+    const entries = await this.visibleTrash();
+    const list = $("trash-list");
+    list.replaceChildren();
+    $("trash-empty").hidden = entries.length > 0;
+    for (const entry of entries) {
+      const item = document.createElement("li");
+      const text = document.createElement("div");
+      const title = document.createElement("strong");
+      title.textContent = entry.title || "(empty)";
+      const meta = document.createElement("span");
+      meta.className = "due-meta";
+      meta.textContent = entry.kind === "map" ? "Map" : entry.mapTitle || "Node";
+      text.append(title, meta);
+      const restore = document.createElement("button");
+      restore.type = "button";
+      restore.textContent = "Restore";
+      restore.addEventListener("click", () => void this.restoreTrash(entry));
+      item.append(text, restore);
+      list.append(item);
+    }
+  }
+
+  private async visibleTrash(): Promise<TrashEntry[]> {
+    if (this.session?.authenticated) {
+      try {
+        const remote = await listRemoteTrash();
+        return remote.map((item) => ({
+          id: item.id,
+          kind: item.kind,
+          mapId: item.mapId,
+          title: item.title,
+          deletedAt: item.deletedAt,
+          ...(item.mapTitle ? { mapTitle: item.mapTitle } : {}),
+        }));
+      } catch {
+        this.setSyncStatus("Offline");
+      }
+    }
+    const local = await this.store.listTrash();
+    return local.filter((entry) => {
+      if (entry.kind !== "node" || !entry.node) return true;
+      const map = this.maps.find((item) => item.id === entry.mapId) ?? (this.map?.id === entry.mapId ? this.map : null);
+      return !map || !findNode(map.root, entry.node.id);
+    });
+  }
+
+  private async restoreTrash(entry: TrashEntry): Promise<void> {
+    if (this.session?.authenticated && !entry.id.startsWith("map:") && !entry.id.startsWith("node:")) {
+      const restored = await restoreRemoteTrash(entry.id);
+      if (restored.kind === "map") {
+        const remote = await getRemoteMap(restored.mapId);
+        if (remote) {
+          const map = remoteToMap(remote);
+          await this.store.putMap(map);
+          this.maps.push(map);
+        }
+      } else {
+        const remote = await getRemoteMap(restored.mapId);
+        if (remote) {
+          const map = remoteToMap(remote);
+          await this.store.putMap(map);
+          const index = this.maps.findIndex((item) => item.id === map.id);
+          if (index >= 0) this.maps[index] = cloneMap(map);
+          if (this.map?.id === map.id) this.map = map;
+        }
+      }
+      this.fillMapSelect();
+      this.render();
+      await this.renderTrash();
+      return;
+    }
+    const stored = (await this.store.getTrash(entry.id)) ?? entry;
+    if (stored.kind === "map" && stored.map) {
+      await this.store.putMap(stored.map);
+      this.maps.push(cloneMap(stored.map));
+      await this.store.deleteTrash(stored.id);
+      this.fillMapSelect();
+      await this.renderTrash();
+      return;
+    }
+    if (stored.kind === "node" && stored.node) {
+      const map = this.map?.id === stored.mapId ? this.map : await this.store.getMap(stored.mapId);
+      if (!map) return;
+      if (!findNode(map.root, stored.node.id)) {
+        const parent = (stored.parentId && findNode(map.root, stored.parentId)) || map.root;
+        const index = Math.max(0, Math.min(stored.position ?? parent.children.length, parent.children.length));
+        parent.children.splice(index, 0, cloneNode(stored.node));
+        parent.done = false;
+        parent.collapsed = false;
+        map.updatedAt = nowIso();
+        await this.store.putMap(map);
+        if (this.map?.id === map.id) this.map = map;
+        const mapIndex = this.maps.findIndex((item) => item.id === map.id);
+        if (mapIndex >= 0) this.maps[mapIndex] = cloneMap(map);
+      }
+      await this.store.deleteTrash(stored.id);
+      this.render();
+      await this.renderTrash();
+    }
   }
 
   private updateSearch(): void {

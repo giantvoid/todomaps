@@ -159,6 +159,28 @@ export async function deleteRemoteMap(id: string): Promise<void> {
   await request(`/api/maps/${id}`, { method: "DELETE" });
 }
 
+export interface RemoteTrashItem {
+  id: string;
+  kind: "map" | "node";
+  mapId: string;
+  title: string;
+  mapTitle?: string;
+  deletedAt: string;
+  expiresAt: string;
+}
+
+export async function listRemoteTrash(): Promise<RemoteTrashItem[]> {
+  const response = await request("/api/trash");
+  if (!response.ok) throw new Error("Could not load the trash");
+  return (await response.json()) as RemoteTrashItem[];
+}
+
+export async function restoreRemoteTrash(id: string): Promise<{ kind: string; mapId: string }> {
+  const response = await request(`/api/trash/${id}/restore`, { method: "POST" });
+  if (!response.ok) throw new Error("Could not restore from the trash");
+  return (await response.json()) as { kind: string; mapId: string };
+}
+
 export async function exportAccount(): Promise<unknown> {
   const response = await request("/api/account/export");
   if (!response.ok) throw new Error("Could not export the account");

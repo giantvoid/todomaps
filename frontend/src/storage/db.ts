@@ -2,9 +2,24 @@ import { cloneMap } from "../model/tree";
 import type { MapSummary, MindMap } from "../model/types";
 
 const DB_NAME = "todomaps";
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const MAPS = "maps";
 const META = "meta";
+const TRASH = "trash";
+export const TRASH_DAYS = 30;
+
+export interface TrashEntry {
+  id: string;
+  kind: "map" | "node";
+  mapId: string;
+  title: string;
+  mapTitle?: string;
+  parentId?: string | null;
+  position?: number;
+  deletedAt: string;
+  map?: MindMap;
+  node?: MindMap["root"];
+}
 
 export interface MetaState {
   activeMapId: string | null;
@@ -18,6 +33,7 @@ function openDb(): Promise<IDBDatabase> {
       const db = request.result;
       if (!db.objectStoreNames.contains(MAPS)) db.createObjectStore(MAPS, { keyPath: "id" });
       if (!db.objectStoreNames.contains(META)) db.createObjectStore(META);
+      if (!db.objectStoreNames.contains(TRASH)) db.createObjectStore(TRASH, { keyPath: "id" });
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error ?? new Error("IndexedDB open failed"));
@@ -114,6 +130,49 @@ export class MapStore {
     const db = await this.db();
     const tx = db.transaction(MAPS, "readwrite");
     tx.objectStore(MAPS).delete(id);
+    await txDone(tx);
+  }
+
+  async putTrash(entry: TrashEntry): Promise<void> {
+    const db = await this.db();
+    const tx = db.transaction(TRASH, "readwrite");
+    tx.objectStore(TRASH).put(entry);
+    await txDone(tx);
+  }
+
+  async listTrash(now = Date.now()): Promise<TrashEntry[]> {
+    await this.purgeTrash(now);
+    const db = await this.db();
+    const tx = db.transaction(TRASH, "readonly");
+    const entries = await req(tx.objectStore(TRASH).getAll());
+    await txDone(tx);
+    return (entries as TrashEntry[]).sort((a, b) => b.deletedAt.localeCompare(a.deletedAt));
+  }
+
+  async getTrash(id: string): Promise<TrashEntry | null> {
+    const db = await this.db();
+    const tx = db.transaction(TRASH, "readonly");
+    const entry = await req(tx.objectStore(TRASH).get(id));
+    await txDone(tx);
+    return (entry as TrashEntry | undefined) ?? null;
+  }
+
+  async deleteTrash(id: string): Promise<void> {
+    const db = await this.db();
+    const tx = db.transaction(TRASH, "readwrite");
+    tx.objectStore(TRASH).delete(id);
+    await txDone(tx);
+  }
+
+  async purgeTrash(now = Date.now()): Promise<void> {
+    const db = await this.db();
+    const tx = db.transaction(TRASH, "readwrite");
+    const store = tx.objectStore(TRASH);
+    const entries = (await req(store.getAll())) as TrashEntry[];
+    const cutoff = now - TRASH_DAYS * 24 * 60 * 60 * 1000;
+    for (const entry of entries) {
+      if (Date.parse(entry.deletedAt) <= cutoff) store.delete(entry.id);
+    }
     await txDone(tx);
   }
 }

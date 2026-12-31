@@ -34,7 +34,7 @@
           <tr><td>Type or F2</td><td>Rename the selected node</td></tr>
           <tr><td>Arrows</td><td>Move the selection</td></tr>
           <tr><td>Delete</td><td>Delete the selected node</td></tr>
-          <tr><td>Ctrl+Z / Ctrl+Y</td><td>Undo / redo</td></tr>
+          <tr><td>Ctrl+Z / Ctrl+Y</td><td>Undo / redo. The Undo and Redo buttons do the same.</td></tr>
           <tr><td>Ctrl+K</td><td>Search</td></tr>
           <tr><td>+ / −</td><td>Collapse or expand</td></tr>
           <tr><td>?</td><td>Open the short help in the editor</td></tr>
@@ -46,6 +46,9 @@
 
       <h2>Due dates, priority, and notes</h2>
       <p>These are free features. Select a node and open Details to set a due date, an optional time, a priority, or a note. Clear due removes the date. Open tasks show a small Overdue, Today, or Soon badge. Today, also called Heute, lists overdue tasks and tasks due today across every map. Week, also called Diese Woche, lists overdue tasks and tasks due from today through Sunday. Click a row to jump to that node.</p>
+
+      <h2>Undo and trash</h2>
+      <p>These are free features. Undo and Redo reverse recent edits on the current map, from the keyboard or the buttons. The history keeps the last 100 edits. Delete moves a node or a map to Trash for 30 days. Open Trash and choose Restore to bring it back. After 30 days a purge removes expired items. The last remaining map cannot be deleted.</p>
 
       <h2>Maps, themes, files</h2>
       <p>The top bar switches, creates, renames, and deletes maps. Each map keeps its own theme: Light, Dark, ASCII Light, ASCII Dark, Concrete, or Cyberpunk. JSON and Markdown export and import the current map.</p>
@@ -79,8 +82,10 @@
           <tr><td><code>rename_node</code></td><td>Change one node's text.</td></tr>
           <tr><td><code>add_child</code></td><td>Add a child under a node.</td></tr>
           <tr><td><code>move_node</code></td><td>Move a node and its subtree to a new parent and position.</td></tr>
-          <tr><td><code>delete_node</code></td><td>Delete a node and its subtree. The root stays.</td></tr>
-          <tr><td><code>delete_map</code></td><td>Delete a map.</td></tr>
+          <tr><td><code>delete_node</code></td><td>Delete a node and its subtree. The root stays. The subtree stays in the trash for 30 days and can be restored with restore_trash.</td></tr>
+          <tr><td><code>delete_map</code></td><td>Move a map to the trash for 30 days and retract its published link. Restore it with restore_trash.</td></tr>
+          <tr><td><code>list_trash</code></td><td>List maps and nodes deleted in the last 30 days.</td></tr>
+          <tr><td><code>restore_trash</code></td><td>Restore a trashed map or node by its trash id.</td></tr>
           <tr><td><code>set_done</code></td><td>Mark a task done or open.</td></tr>
           <tr><td><code>search_nodes</code></td><td>Search node text, optionally in one map and only open nodes.</td></tr>
           <tr><td><code>list_open_tasks</code></td><td>List open tasks across maps, with map, node id, path, due date, priority, and note. Optional map id limits the list.</td></tr>
@@ -119,7 +124,7 @@ curl -X DELETE -H "Authorization: Bearer tm_your_token" \
   https://todomaps.org/api/maps/11111111-1111-1111-1111-111111111111/publish
 
 curl https://todomaps.org/api/public/maps/publicslug12</code></pre>
-      <p><code>GET /api/maps</code> lists maps. <code>GET</code>, <code>PUT</code>, and <code>DELETE /api/maps/{id}</code> read, replace, and delete one map. <code>PUT</code> must send the current <code>version</code>. A stale version returns 409. A node may include <code>due</code> as YYYY-MM-DD, optional <code>dueTime</code> as HH:MM, <code>priority</code> as low, medium, or high, and <code>note</code>. Omit those fields, or send them empty, to clear them. An invalid date returns 400. Publish uses <code>POST</code> and <code>DELETE /api/maps/{id}/publish</code>. A published map is readable without a token at <code>GET /api/public/maps/{slug}</code>.</p>
+      <p><code>GET /api/maps</code> lists maps. <code>GET</code>, <code>PUT</code>, and <code>DELETE /api/maps/{id}</code> read, replace, and delete one map. Delete moves the map to the trash for 30 days. <code>GET /api/trash</code> lists trashed maps and nodes. <code>POST /api/trash/{id}/restore</code> restores one item. <code>PUT</code> must send the current <code>version</code>. A stale version returns 409. A node may include <code>due</code> as YYYY-MM-DD, optional <code>dueTime</code> as HH:MM, <code>priority</code> as low, medium, or high, and <code>note</code>. Omit those fields, or send them empty, to clear them. An invalid date returns 400. Publish uses <code>POST</code> and <code>DELETE /api/maps/{id}/publish</code>. A published map is readable without a token at <code>GET /api/public/maps/{slug}</code>.</p>
       <pre><code>curl -X PUT -H "Authorization: Bearer tm_your_token" -H "Content-Type: application/json" \
   -d '{"version":2,"title":"Akquise","theme":"light","hideDone":false,"root":{"id":"root","text":"Inbox","done":false,"collapsed":false,"children":[{"id":"task","text":"Call","done":false,"collapsed":false,"due":"2026-12-31","dueTime":"09:30","priority":"high","note":"Bring the contract","children":[]}]}}' \
   https://todomaps.org/api/maps/11111111-1111-1111-1111-111111111111</code></pre>
@@ -148,8 +153,10 @@ curl https://todomaps.org/api/public/maps/publicslug12</code></pre>
             <tr><td><code>rename_node</code></td><td>Den Text eines Knotens ändern.</td></tr>
             <tr><td><code>add_child</code></td><td>Ein Kind unter einem Knoten anlegen.</td></tr>
             <tr><td><code>move_node</code></td><td>Einen Knoten samt Teilbaum unter einen neuen Elternknoten und an eine Position verschieben.</td></tr>
-            <tr><td><code>delete_node</code></td><td>Einen Knoten und seinen Teilbaum löschen. Die Wurzel bleibt.</td></tr>
-            <tr><td><code>delete_map</code></td><td>Eine Karte löschen.</td></tr>
+            <tr><td><code>delete_node</code></td><td>Einen Knoten und seinen Teilbaum löschen. Die Wurzel bleibt. Der Teilbaum bleibt 30 Tage im Papierkorb und lässt sich mit restore_trash wiederherstellen.</td></tr>
+            <tr><td><code>delete_map</code></td><td>Eine Karte für 30 Tage in den Papierkorb legen und ihren veröffentlichten Link zurückziehen. Mit restore_trash wiederherstellbar.</td></tr>
+            <tr><td><code>list_trash</code></td><td>Karten und Knoten auflisten, die in den letzten 30 Tagen gelöscht wurden.</td></tr>
+            <tr><td><code>restore_trash</code></td><td>Eine Karte oder einen Knoten aus dem Papierkorb wiederherstellen.</td></tr>
             <tr><td><code>set_done</code></td><td>Eine Aufgabe erledigen oder wieder öffnen.</td></tr>
             <tr><td><code>search_nodes</code></td><td>Knotentext suchen, optional in einer Karte und nur in offenen Knoten.</td></tr>
             <tr><td><code>list_open_tasks</code></td><td>Offene Aufgaben aller Karten mit Karte, Knoten-Id, Pfad, Fälligkeit, Priorität und Notiz auflisten. Eine optionale Karten-Id grenzt die Liste ein.</td></tr>
@@ -162,7 +169,7 @@ curl https://todomaps.org/api/public/maps/publicslug12</code></pre>
           </tbody>
         </table>
         <p>Jede Änderung erhöht die Kartenversion, damit ein offener Editor und eine veröffentlichte Seite den neuen Baum übernehmen. <code>move_node</code> verwendet eine nullbasierte <code>position</code> unter den Kindern des neuen Elternknotens, nachdem der Knoten an der alten Stelle entfernt wurde. Ohne <code>position</code> wird angehängt.</p>
-        <p>Dasselbe Token gilt für die REST-API. <code>GET /api/maps</code> listet Karten. <code>GET</code>, <code>PUT</code> und <code>DELETE /api/maps/{id}</code> lesen, ersetzen und löschen eine Karte. <code>PUT</code> muss die aktuelle <code>version</code> senden. Eine veraltete Version liefert 409. Ein Knoten darf <code>due</code> als YYYY-MM-DD, optional <code>dueTime</code> als HH:MM, <code>priority</code> als low, medium oder high und <code>note</code> enthalten. Fehlende oder leere Felder löschen den Wert. Ein ungültiges Datum liefert 400. Veröffentlichen geht mit <code>POST</code> und <code>DELETE /api/maps/{id}/publish</code>. Eine veröffentlichte Karte ist ohne Token unter <code>GET /api/public/maps/{slug}</code> lesbar.</p>
+        <p>Dasselbe Token gilt für die REST-API. <code>GET /api/maps</code> listet Karten. <code>GET</code>, <code>PUT</code> und <code>DELETE /api/maps/{id}</code> lesen, ersetzen und löschen eine Karte. Löschen legt die Karte für 30 Tage in den Papierkorb. <code>GET /api/trash</code> listet gelöschte Karten und Knoten. <code>POST /api/trash/{id}/restore</code> stellt einen Eintrag wieder her. <code>PUT</code> muss die aktuelle <code>version</code> senden. Eine veraltete Version liefert 409. Ein Knoten darf <code>due</code> als YYYY-MM-DD, optional <code>dueTime</code> als HH:MM, <code>priority</code> als low, medium oder high und <code>note</code> enthalten. Fehlende oder leere Felder löschen den Wert. Ein ungültiges Datum liefert 400. Veröffentlichen geht mit <code>POST</code> und <code>DELETE /api/maps/{id}/publish</code>. Eine veröffentlichte Karte ist ohne Token unter <code>GET /api/public/maps/{slug}</code> lesbar.</p>
         <pre><code>curl -H "Authorization: Bearer tm_your_token" https://todomaps.org/api/maps</code></pre>
       </div>
     </main>
