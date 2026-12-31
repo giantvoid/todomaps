@@ -115,13 +115,14 @@ export function dueStatus(node: MapNode, today = localDate()): DueStatus | null 
   return null;
 }
 
-export function dueBadge(node: MapNode, today = localDate()): string | null {
+export function dueBadge(node: MapNode, today = localDate(), lang: "de" | "en" = "en"): string | null {
   const status = dueStatus(node, today);
   if (!status) return null;
-  if (status === "today" && node.dueTime) return `Today ${node.dueTime}`;
-  if (status === "overdue") return "Overdue";
-  if (status === "today") return "Today";
-  return "Soon";
+  const labels = lang === "de"
+    ? { overdue: "Überfällig", today: "Heute", soon: "Bald" }
+    : { overdue: "Overdue", today: "Today", soon: "Soon" };
+  if (status === "today" && node.dueTime) return `${labels.today} ${node.dueTime}`;
+  return labels[status];
 }
 
 export function inDueRange(node: MapNode, range: DueRange, today = localDate()): boolean {
@@ -180,8 +181,8 @@ export function normalizeTree(node: MapNode): void {
   for (const child of node.children) normalizeTree(child);
 }
 
-export function nodeChrome(node: MapNode, today = localDate()): string {
-  const badge = dueBadge(node, today) ?? "";
+export function nodeChrome(node: MapNode, today = localDate(), lang: "de" | "en" = "en"): string {
+  const badge = dueBadge(node, today, lang) ?? "";
   const priority = node.priority ? node.priority[0]!.toUpperCase() : "";
   const note = node.note ? "note" : "";
   return `${badge}|${priority}|${note}`;

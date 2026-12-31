@@ -67,9 +67,14 @@ function boxHeight(mono: boolean, lines: number): number {
   return base + Math.max(0, lines - 1) * lineHeight(mono) + extra;
 }
 
+function uiLang(): "de" | "en" {
+  return typeof navigator !== "undefined" && navigator.language.toLowerCase().startsWith("de") ? "de" : "en";
+}
+
 export function measureNode(node: MapNode, theme: ThemeDefinition): Size {
   const progress = progressLabel(node);
-  const key = `${theme.id}|${node.text}|${node.children.length}|${progress ?? ""}|${nodeChrome(node)}`;
+  const lang = uiLang();
+  const key = `${theme.id}|${lang}|${node.text}|${node.children.length}|${progress ?? ""}|${nodeChrome(node, undefined, lang)}`;
   const cached = cache.get(key);
   if (cached) return cached;
   const ctx = context();
@@ -81,7 +86,7 @@ export function measureNode(node: MapNode, theme: ThemeDefinition): Size {
   const groupChrome = node.children.length > 0 ? 28 : 0;
   const todoChrome = isTodo(node) ? 28 : 0;
   const progressChrome = progress ? widthOf(progress) + 16 : 0;
-  const badge = dueBadge(node);
+  const badge = dueBadge(node, undefined, lang);
   ctx.font = `650 11px ${theme.fontFamily}`;
   const badgeChrome = badge ? ctx.measureText(badge).width + 10 : 0;
   const markChrome = (node.priority ? 14 : 0) + (node.note ? 12 : 0);
