@@ -5,5 +5,12 @@ public enum Feature {
     SYNC,
     PUBLISH,
     API_TOKENS,
-    MCP
+    MCP,
+    VERSION_HISTORY,
+    SHARED_EDITING,
+    EMAIL_REMINDERS,
+    ICS_FEED,
+    AI_BREAKDOWN,
+    API_MCP_ACCESS,
+    CUSTOM_THEMES
 }

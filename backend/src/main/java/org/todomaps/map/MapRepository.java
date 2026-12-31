@@ -19,5 +19,7 @@ public interface MapRepository extends JpaRepository<MapDocument, UUID> {
 
     Optional<MapDocument> findByPublishSlug(String publishSlug);
 
+    long countByUserIdAndDeletedAtIsNull(UUID userId);
+
     void deleteByUserId(UUID userId);
 }

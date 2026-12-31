@@ -42,6 +42,7 @@ import { measureNode } from "./render/measure";
 import { MapView } from "./render/view";
 import { visibleKey, visibleNodeIds } from "./render/visible";
 import { MapStore, type TrashEntry } from "./storage/db";
+import { customThemesAllowed, premiumBadgeVisible, type Entitlements } from "./sync/entitlements";
 import {
   downloadAccountExport,
   downloadMaps,
@@ -59,6 +60,7 @@ import {
 import { ensureMapUuid, remoteToMap } from "./sync/maps";
 import {
   createToken,
+  fetchEntitlements,
   getRemoteMap,
   listMapVersions,
   listRemoteTrash,
@@ -109,6 +111,7 @@ export class App {
   private editing = false;
   private renamingMap = false;
   private session: MeResponse | null = null;
+  private entitlements: Entitlements | null = null;
   private syncing = false;
   private clean = true;
   private conflict: { local: MindMap; server: MindMap } | null = null;
@@ -306,7 +309,9 @@ export class App {
   private fillThemeSelect(): void {
     const select = $("theme-select") as HTMLSelectElement;
     select.replaceChildren();
+    const custom = customThemesAllowed(this.entitlements);
     for (const theme of themeList()) {
+      if (!custom && theme.id !== "light" && theme.id !== "dark") continue;
       const option = document.createElement("option");
       option.value = theme.id;
       option.textContent = theme.label;
@@ -915,6 +920,11 @@ export class App {
   }
 
   private async createMap(template: TemplateId | null, lang: TemplateLang): Promise<void> {
+    const maxMaps = this.entitlements?.gating ? this.entitlements.limits.maxMaps : null;
+    if (maxMaps != null && this.maps.length >= maxMaps) {
+      this.setSyncStatus("Map limit reached");
+      return;
+    }
     this.toggleNewMap(false);
     await this.persist();
     const theme = this.map?.theme ?? "light";
@@ -1170,6 +1180,7 @@ export class App {
     $("account-signed-out").hidden = signedIn;
     $("account-signed-in").hidden = !signedIn;
     $("account-email").textContent = signedIn ? this.session?.email ?? "" : "";
+    $("premium-badge").hidden = !signedIn || !premiumBadgeVisible(this.entitlements);
     const oauth = $("oauth-buttons");
     oauth.replaceChildren();
     if (!signedIn && this.session?.loginMethods.google) {
@@ -1200,6 +1211,8 @@ export class App {
 
   private async refreshSession(sync: boolean): Promise<void> {
     this.session = await loadSession();
+    this.entitlements = this.session?.authenticated ? await fetchEntitlements() : null;
+    this.fillThemeSelect();
     this.renderAccount();
     if (!this.session?.authenticated) {
       this.setSyncStatus(this.session ? "Local" : "Local");

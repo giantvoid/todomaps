@@ -61,6 +61,16 @@ async function request(path: string, init: RequestInit = {}): Promise<Response> 
   return fetch(path, { ...init, headers, credentials: "include" });
 }
 
+export async function fetchEntitlements(): Promise<import("./entitlements").Entitlements | null> {
+  try {
+    const response = await request("/api/entitlements");
+    if (!response.ok) return null;
+    return (await response.json()) as import("./entitlements").Entitlements;
+  } catch {
+    return null;
+  }
+}
+
 export async function fetchMe(): Promise<MeResponse | null> {
   try {
     const response = await request("/api/me");

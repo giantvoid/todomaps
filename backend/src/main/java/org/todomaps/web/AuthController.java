@@ -24,7 +24,6 @@ import org.todomaps.auth.SessionLogin;
 import org.todomaps.auth.TodomapsPrincipal;
 import org.todomaps.config.TodomapsProperties;
 import org.todomaps.entitlement.EntitlementService;
-import org.todomaps.entitlement.Feature;
 
 @RestController
 @RequestMapping("/api")
@@ -96,14 +95,8 @@ public class AuthController {
     }
 
     @GetMapping("/entitlements")
-    public Map<String, Boolean> entitlements() {
-        var user = currentUser.require();
-        return Map.of(
-                "maps", entitlements.allows(user, Feature.MAPS),
-                "sync", entitlements.allows(user, Feature.SYNC),
-                "publish", entitlements.allows(user, Feature.PUBLISH),
-                "apiTokens", entitlements.allows(user, Feature.API_TOKENS),
-                "mcp", entitlements.allows(user, Feature.MCP));
+    public Map<String, Object> entitlements() {
+        return entitlements.snapshot(currentUser.require());
     }
 
     private Map<String, Boolean> providers() {

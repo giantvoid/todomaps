@@ -42,6 +42,7 @@ public class MapService {
     @Transactional
     public MapDtos.MapResponse importOutline(UserAccount user, String format, String content, String encoding) {
         entitlements.require(user, Feature.SYNC);
+        entitlements.requireMapSlot(user, maps.countByUserIdAndDeletedAtIsNull(user.getId()));
         MapExchange.Imported imported = exchange.importMap(format, content, encoding);
         Instant now = Instant.now();
         MapDocument created = maps.save(new MapDocument(
@@ -80,6 +81,7 @@ public class MapService {
     @Transactional
     public MapDtos.MapResponse create(UserAccount user, MapDtos.MapWriteRequest request) {
         entitlements.require(user, Feature.SYNC);
+        entitlements.requireMapSlot(user, maps.countByUserIdAndDeletedAtIsNull(user.getId()));
         Instant now = Instant.now();
         MapDocument created = maps.save(new MapDocument(
                 UUID.randomUUID(),
@@ -124,6 +126,7 @@ public class MapService {
             if (maps.findById(id).isPresent()) {
                 continue;
             }
+            entitlements.requireMapSlot(user, maps.countByUserIdAndDeletedAtIsNull(user.getId()));
             maps.save(new MapDocument(
                     id,
                     user.getId(),

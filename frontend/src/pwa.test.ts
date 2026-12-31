@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 describe("web app manifest", () => {
   it("is installable and starts in the editor", () => {
-    const manifest = JSON.parse(readFileSync(resolve("public/manifest.webmanifest"), "utf8")) as {
+    const manifest = JSON.parse(readFileSync(resolve("public/manifest.json"), "utf8")) as {
       name: string;
       start_url: string;
       display: string;

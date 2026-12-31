@@ -57,6 +57,7 @@ management:
         include: health,info
 
 todomaps:
+  gating-enabled: ${TODOMAPS_GATING_ENABLED:false}
   public-url: ${TODOMAPS_PUBLIC_URL:http://localhost:5173}
   mail-from: ${TODOMAPS_MAIL_FROM:todomaps@localhost}
   magic-link-ttl: ${TODOMAPS_MAGIC_LINK_TTL:15m}
