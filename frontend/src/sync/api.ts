@@ -165,6 +165,7 @@ export interface RemoteTrashItem {
   mapId: string;
   title: string;
   mapTitle?: string;
+  mapTrashed?: boolean;
   deletedAt: string;
   expiresAt: string;
 }

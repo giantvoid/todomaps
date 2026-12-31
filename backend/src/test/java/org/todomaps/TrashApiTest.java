@@ -95,6 +95,50 @@ class TrashApiTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.root.children[0].text").value("Call"));
 
+        mvc.perform(put("/api/maps/" + mapId).session(session).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"version":3,"title":"Inbox","theme":"light","hideDone":false,
+                                "root":{"id":"root","text":"Inbox","done":false,"collapsed":false,"children":[]}}
+                                """))
+                .andExpect(status().isOk());
+        String deletedAgain = mvc.perform(get("/api/trash").session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].kind").value("node"))
+                .andExpect(jsonPath("$[0].title").value("Call"))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        String keptNodeId = JsonPath.read(deletedAgain, "$[0].id");
+
+        mvc.perform(delete("/api/maps/" + mapId).session(session).with(csrf())).andExpect(status().isNoContent());
+        String both = mvc.perform(get("/api/trash").session(session))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        java.util.List<String> kinds = JsonPath.read(both, "$[*].kind");
+        org.junit.jupiter.api.Assertions.assertTrue(kinds.contains("map"));
+        org.junit.jupiter.api.Assertions.assertTrue(kinds.contains("node"));
+        mvc.perform(post("/api/trash/" + keptNodeId + "/restore").session(session).with(csrf()))
+                .andExpect(status().isConflict());
+        mvc.perform(post("/api/trash/" + mapId + "/restore").session(session).with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.kind").value("map"));
+        mvc.perform(get("/api/maps/" + mapId).session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.root.children").isEmpty());
+        mvc.perform(get("/api/trash").session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].kind").value("node"))
+                .andExpect(jsonPath("$[0].mapTrashed").value(false));
+        mvc.perform(post("/api/trash/" + keptNodeId + "/restore").session(session).with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.kind").value("node"));
+        mvc.perform(get("/api/maps/" + mapId).session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.root.children[0].text").value("Call"));
+
         mvc.perform(delete("/api/maps/" + mapId).session(session).with(csrf())).andExpect(status().isNoContent());
         mvc.perform(get("/api/maps/" + mapId).session(session)).andExpect(status().isNotFound());
         mvc.perform(get("/api/trash").session(session))

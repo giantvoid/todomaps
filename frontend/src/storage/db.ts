@@ -14,6 +14,7 @@ export interface TrashEntry {
   mapId: string;
   title: string;
   mapTitle?: string;
+  mapTrashed?: boolean;
   parentId?: string | null;
   position?: number;
   deletedAt: string;

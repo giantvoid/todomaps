@@ -106,7 +106,8 @@ public class McpConfiguration {
             if (ex instanceof org.todomaps.map.MapNotFoundException
                     || ex instanceof org.todomaps.map.InvalidMapException
                     || ex instanceof org.todomaps.entitlement.EntitlementDeniedException
-                    || ex instanceof org.todomaps.account.AccountNotFoundException) {
+                    || ex instanceof org.todomaps.account.AccountNotFoundException
+                    || ex instanceof org.todomaps.map.TrashRestoreException) {
                 return toolError(message == null || message.isBlank() ? "Request failed" : message);
             }
             return toolError("Request failed");

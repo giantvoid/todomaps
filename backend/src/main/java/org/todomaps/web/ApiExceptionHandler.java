@@ -19,6 +19,7 @@ import org.todomaps.entitlement.EntitlementDeniedException;
 import org.todomaps.map.InvalidMapException;
 import org.todomaps.map.MapConflictException;
 import org.todomaps.map.MapNotFoundException;
+import org.todomaps.map.TrashRestoreException;
 
 @RestControllerAdvice
 public class ApiExceptionHandler {
@@ -36,6 +37,12 @@ public class ApiExceptionHandler {
     ResponseEntity<ProblemDetail> notFound(Exception ex) {
         String detail = ex instanceof NoResourceFoundException ? "Not found" : safe(ex.getMessage(), "Not found");
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(problem(HttpStatus.NOT_FOUND, "Not found", detail));
+    }
+
+    @ExceptionHandler(TrashRestoreException.class)
+    ResponseEntity<ProblemDetail> trashRestore(TrashRestoreException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(problem(HttpStatus.CONFLICT, "Conflict", safe(ex.getMessage(), "Restore the map first")));
     }
 
     @ExceptionHandler(InvalidMapException.class)

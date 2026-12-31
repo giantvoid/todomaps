@@ -1,6 +1,7 @@
 import { History } from "./model/history";
 import { nowIso } from "./model/ids";
 import { createStarterMap } from "./model/starter";
+import { createTemplateMap, TEMPLATE_IDS, templateLabel, type TemplateId, type TemplateLang } from "./model/templates";
 import {
   addChild,
   addSibling,
@@ -177,7 +178,14 @@ export class App {
   }
 
   private bindUi(): void {
-    $("map-add").addEventListener("click", () => void this.createMap());
+    $("map-add").addEventListener("click", () => this.toggleNewMap(true));
+    $("new-map-close").addEventListener("click", () => this.toggleNewMap(false));
+    $("new-map").addEventListener("click", (event) => {
+      if (event.target === $("new-map")) this.toggleNewMap(false);
+    });
+    $("new-map-lang").addEventListener("change", () => this.renderTemplateChoices());
+    ($("new-map-lang") as HTMLSelectElement).value = navigator.language.toLowerCase().startsWith("de") ? "de" : "en";
+    this.renderTemplateChoices();
     $("map-rename").addEventListener("click", () => this.beginMapRename());
     $("map-delete").addEventListener("click", () => void this.deleteCurrentMap());
     $("undo-btn").addEventListener("click", () => this.undo());
@@ -882,9 +890,35 @@ export class App {
     this.touch();
   }
 
-  private async createMap(): Promise<void> {
+  private toggleNewMap(open: boolean): void {
+    $("new-map").hidden = !open;
+    if (!open) $("canvas").focus();
+  }
+
+  private renderTemplateChoices(): void {
+    const lang = ($("new-map-lang") as HTMLSelectElement).value === "de" ? "de" : "en";
+    const list = $("new-map-choices");
+    list.replaceChildren();
+    const empty = document.createElement("button");
+    empty.type = "button";
+    empty.textContent = lang === "de" ? "Leere Karte" : "Empty map";
+    empty.addEventListener("click", () => void this.createMap(null, lang));
+    list.append(empty);
+    for (const id of TEMPLATE_IDS) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.dataset.template = id;
+      button.textContent = templateLabel(id, lang);
+      button.addEventListener("click", () => void this.createMap(id, lang));
+      list.append(button);
+    }
+  }
+
+  private async createMap(template: TemplateId | null, lang: TemplateLang): Promise<void> {
+    this.toggleNewMap(false);
     await this.persist();
-    const map = createEmptyMap("New map", this.map?.theme ?? "light");
+    const theme = this.map?.theme ?? "light";
+    const map = template ? createTemplateMap(template, lang, theme) : createEmptyMap(lang === "de" ? "Neue Karte" : "New map", theme);
     await this.store.putMap(map);
     this.maps.push(map);
     this.map = cloneMap(map);
@@ -903,7 +937,7 @@ export class App {
     this.fillMapSelect();
     this.render();
     this.fit();
-    this.beginEdit(this.map.root.id);
+    if (!template) this.beginEdit(this.map.root.id);
   }
 
   private async switchMap(id: string): Promise<void> {
@@ -1545,11 +1579,17 @@ export class App {
       title.textContent = entry.title || "(empty)";
       const meta = document.createElement("span");
       meta.className = "due-meta";
-      meta.textContent = entry.kind === "map" ? "Map" : entry.mapTitle || "Node";
+      meta.textContent =
+        entry.kind === "map"
+          ? "Map"
+          : entry.mapTrashed
+            ? `${entry.mapTitle || "Node"} · restore the map first`
+            : entry.mapTitle || "Node";
       text.append(title, meta);
       const restore = document.createElement("button");
       restore.type = "button";
       restore.textContent = "Restore";
+      restore.disabled = entry.kind === "node" && Boolean(entry.mapTrashed);
       restore.addEventListener("click", () => void this.restoreTrash(entry));
       item.append(text, restore);
       list.append(item);
@@ -1567,16 +1607,18 @@ export class App {
           title: item.title,
           deletedAt: item.deletedAt,
           ...(item.mapTitle ? { mapTitle: item.mapTitle } : {}),
+          ...(item.mapTrashed ? { mapTrashed: true } : {}),
         }));
       } catch {
         this.setSyncStatus("Offline");
       }
     }
     const local = await this.store.listTrash();
-    return local.filter((entry) => {
-      if (entry.kind !== "node" || !entry.node) return true;
+    return local.flatMap((entry) => {
+      if (entry.kind !== "node" || !entry.node) return [entry];
       const map = this.maps.find((item) => item.id === entry.mapId) ?? (this.map?.id === entry.mapId ? this.map : null);
-      return !map || !findNode(map.root, entry.node.id);
+      if (map && findNode(map.root, entry.node.id)) return [];
+      return [{ ...entry, mapTrashed: !map }];
     });
   }
 
@@ -1616,7 +1658,10 @@ export class App {
     }
     if (stored.kind === "node" && stored.node) {
       const map = this.map?.id === stored.mapId ? this.map : await this.store.getMap(stored.mapId);
-      if (!map) return;
+      if (!map) {
+        await this.renderTrash();
+        return;
+      }
       if (!findNode(map.root, stored.node.id)) {
         const parent = (stored.parentId && findNode(map.root, stored.parentId)) || map.root;
         const index = Math.max(0, Math.min(stored.position ?? parent.children.length, parent.children.length));

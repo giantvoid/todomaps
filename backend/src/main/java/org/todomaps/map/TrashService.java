@@ -72,8 +72,11 @@ public class TrashService {
         }
         Set<String> listedNodes = new HashSet<>();
         for (TrashItem item : items.findByUserIdAndDeletedAtAfterOrderByDeletedAtDesc(user.getId(), cutoff)) {
-            MapDocument map = maps.findByIdAndUserIdAndDeletedAtIsNull(item.getMapId(), user.getId()).orElse(null);
+            MapDocument map = maps.findByIdAndUserId(item.getMapId(), user.getId()).orElse(null);
             if (map == null) {
+                continue;
+            }
+            if (map.getDeletedAt() != null && !map.getDeletedAt().isAfter(cutoff)) {
                 continue;
             }
             JsonNode node = objectMapper.readTree(item.getNode());
@@ -93,6 +96,7 @@ public class TrashService {
             row.put("title", node.path("text").asString());
             row.put("deletedAt", item.getDeletedAt().toString());
             row.put("expiresAt", item.getDeletedAt().plus(RETENTION).toString());
+            row.put("mapTrashed", map.getDeletedAt() != null);
             listed.add(row);
         }
         return listed;
@@ -114,8 +118,11 @@ public class TrashService {
         if (!item.getDeletedAt().isAfter(cutoff)) {
             throw new MapNotFoundException(trashId);
         }
-        MapDocument map = maps.findByIdAndUserIdAndDeletedAtIsNull(item.getMapId(), user.getId())
+        MapDocument map = maps.findByIdAndUserId(item.getMapId(), user.getId())
                 .orElseThrow(() -> new MapNotFoundException(item.getMapId()));
+        if (map.getDeletedAt() != null) {
+            throw new TrashRestoreException("Restore the map before restoring this node.");
+        }
         JsonNode node = objectMapper.readTree(item.getNode());
         @SuppressWarnings("unchecked")
         Map<String, Object> root = objectMapper.convertValue(objectMapper.readTree(map.getDocument()), Map.class);
