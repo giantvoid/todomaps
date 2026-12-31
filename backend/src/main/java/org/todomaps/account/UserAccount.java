@@ -52,6 +52,11 @@ public class UserAccount {
         return plan;
     }
 
+    public void assignPlan(Plan plan, Instant updatedAt) {
+        this.plan = plan;
+        this.updatedAt = updatedAt;
+    }
+
     public Instant getCreatedAt() {
         return createdAt;
     }

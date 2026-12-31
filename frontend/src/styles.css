@@ -337,6 +337,17 @@ body.public-map .checkmark { pointer-events: none; }
 .panel dt { font-weight: 650; }
 .panel dd { margin: 0; color: var(--muted); }
 .panel p { color: var(--muted); }
+#premium-badge {
+  display: inline-block;
+  margin: 0 0 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-fg);
+  font-size: 12px;
+  font-weight: 650;
+}
+#premium-badge[hidden] { display: none !important; }
 .template-lang { display: block; margin-bottom: 4px; color: var(--muted); font-size: 12px; }
 #new-map-lang { width: 100%; margin-bottom: 10px; min-height: 36px; }
 #new-map-choices { display: grid; gap: 8px; margin-bottom: 12px; }

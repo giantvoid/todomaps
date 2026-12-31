@@ -111,6 +111,7 @@ public class TrashService {
             if (!trashedMap.getDeletedAt().isAfter(cutoff)) {
                 throw new MapNotFoundException(trashId);
             }
+            entitlements.requireMapSlot(user, maps.countByUserIdAndDeletedAtIsNull(user.getId()));
             trashedMap.restoreFromTrash(Instant.now());
             return Map.of("restored", true, "kind", "map", "mapId", trashedMap.getId().toString());
         }
