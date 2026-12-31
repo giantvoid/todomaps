@@ -1,3 +1,9 @@
+server:
+  servlet:
+    session:
+      cookie:
+        secure: ${TODOMAPS_COOKIE_SECURE:true}
+
 springdoc:
   api-docs:
     enabled: ${TODOMAPS_API_DOCS_ENABLED:false}
