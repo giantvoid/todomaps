@@ -1,56 +1,141 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="de">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="description" content="Mind maps as to-do lists. Fast, local-first, keyboard-driven." />
+    <meta name="description" content="Mindmaps als To-do-Listen. Überblick in Sekunden, schnell, tastaturgeführt und ohne Ballast." />
     <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" content="#1b2430" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <title>todomaps</title>
+    <title>todomaps – Mindmaps als To-do-Listen</title>
+    <link rel="canonical" href="https://todomaps.org/" />
+    <link rel="alternate" hreflang="de" href="https://todomaps.org/" />
+    <link rel="alternate" hreflang="en" href="https://todomaps.org/en/" />
+    <link rel="alternate" hreflang="x-default" href="https://todomaps.org/" />
     <link rel="manifest" href="/manifest.json" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="stylesheet" href="/src/site.css" />
   </head>
-  <body>
+  <body class="landing">
     <header class="site-header">
       <a class="brand" href="/">todomaps</a>
-      <nav aria-label="Site">
-        <a href="/help">Help</a>
+      <nav aria-label="Seite">
+        <a href="/help">Hilfe</a>
+        <a href="/en/" hreflang="en">English</a>
         <a href="/impressum">Impressum</a>
         <a href="/datenschutz">Datenschutz</a>
       </nav>
     </header>
     <main>
       <section class="hero">
-        <h1>Mind maps as to-do lists.</h1>
-        <p>Write the work as a tree. A node without children is a task. A node with children is a group and shows progress such as 3/7. The app stays fast on a keyboard and works offline in this browser.</p>
+        <p class="eyebrow">Mindmaps als To-do-Listen</p>
+        <h1>Überblick in Sekunden.</h1>
+        <p>Schreibe die Arbeit als Baum. Ein Knoten ohne Kinder ist eine Aufgabe. Ein Knoten mit Kindern ist eine Gruppe und zeigt den Fortschritt, zum Beispiel 3/7. Die App bleibt schnell, folgt der Tastatur und kommt ohne Ballast aus.</p>
         <div class="actions">
-          <a class="button primary" href="/app">Open maps</a>
-          <a class="button" href="/help">Read the help</a>
-          <button class="button" type="button" id="install-btn" hidden>Install</button>
+          <a class="button primary" href="/app">Kostenlos starten</a>
+          <a class="button" href="/help">Hilfe lesen</a>
+          <button class="button" type="button" id="install-btn" hidden>Installieren</button>
         </div>
       </section>
-      <section class="cards">
+
+      <figure class="shot shot-hero">
+        <picture>
+          <source type="image/avif" srcset="/landing/app-light-de-640.avif 640w, /landing/app-light-de.avif 1280w" sizes="(max-width: 720px) calc(100vw - 32px), 1080px" />
+          <source type="image/webp" srcset="/landing/app-light-de-640.webp 640w, /landing/app-light-de.webp 1280w" sizes="(max-width: 720px) calc(100vw - 32px), 1080px" />
+          <img src="/landing/app-light-de.webp" srcset="/landing/app-light-de-640.webp 640w, /landing/app-light-de.webp 1280w" sizes="(max-width: 720px) calc(100vw - 32px), 1080px" width="1280" height="800" alt="todomaps im hellen Design: eine Beispielkarte mit Gruppen, Fortschritt und Aufgaben." />
+        </picture>
+        <figcaption>Die Beispielkarte im hellen Design.</figcaption>
+      </figure>
+
+      <section class="shots" aria-label="Ansichten der App">
+        <figure class="shot">
+          <picture>
+            <source type="image/avif" srcset="/landing/app-dark-de-640.avif 640w, /landing/app-dark-de.avif 1280w" sizes="(max-width: 720px) calc(100vw - 32px), 640px" />
+            <source type="image/webp" srcset="/landing/app-dark-de-640.webp 640w, /landing/app-dark-de.webp 1280w" sizes="(max-width: 720px) calc(100vw - 32px), 640px" />
+            <img src="/landing/app-dark-de.webp" srcset="/landing/app-dark-de-640.webp 640w, /landing/app-dark-de.webp 1280w" sizes="(max-width: 720px) calc(100vw - 32px), 640px" width="1280" height="800" alt="Dieselbe Beispielkarte im dunklen Design." loading="lazy" />
+          </picture>
+          <figcaption>Dunkles Design</figcaption>
+        </figure>
+        <figure class="shot shot-phone">
+          <picture>
+            <source type="image/avif" srcset="/landing/app-mobile-de-390.avif 390w, /landing/app-mobile-de.avif 780w" sizes="280px" />
+            <source type="image/webp" srcset="/landing/app-mobile-de-390.webp 390w, /landing/app-mobile-de.webp 780w" sizes="280px" />
+            <img src="/landing/app-mobile-de.webp" srcset="/landing/app-mobile-de-390.webp 390w, /landing/app-mobile-de.webp 780w" sizes="280px" width="780" height="1688" alt="todomaps auf einem Telefon, mit Heute, Woche und den Tasten Kind, Geschwister, Bearbeiten und Erledigt." loading="lazy" />
+          </picture>
+          <figcaption>Auf dem Telefon</figcaption>
+        </figure>
+      </section>
+
+      <section class="cards" aria-labelledby="features-title">
+        <h2 id="features-title">Was die Karte kann</h2>
         <article class="card">
-          <h2>Local first</h2>
-          <p>Maps live in this browser. No account is required. Sign in later to sync across devices.</p>
+          <h3>Struktur und Fortschritt</h3>
+          <p>Blätter sind Aufgaben, Zweige sind Gruppen. Eine Gruppe ist erledigt, wenn jede Aufgabe darunter erledigt ist. Der Fortschritt steht direkt am Knoten.</p>
         </article>
         <article class="card">
-          <h2>Keyboard first</h2>
-          <p>Tab adds a child, Enter adds a sibling, Space marks a task done. The mouse and touch work too.</p>
+          <h3>Heute und Woche</h3>
+          <p>Setze ein Fälligkeitsdatum. Heute zeigt überfällige Aufgaben und alles, was heute fällig ist. Woche nimmt die Tage bis Sonntag dazu.</p>
         </article>
         <article class="card">
-          <h2>Share read-only</h2>
-          <p>Publish a map at a stable link. Anyone with the link sees the current map. Retract the link when you want it gone.</p>
+          <h3>Nur-Lesen-Link</h3>
+          <p>Veröffentliche eine Karte unter einer festen Adresse. Wer den Link hat, sieht den aktuellen Stand. Zurückziehen macht die Adresse ungültig.</p>
         </article>
+        <article class="card">
+          <h3>Offline, Export und Import</h3>
+          <p>Die App läuft offline in diesem Browser. Exportiere JSON, Markdown oder OPML. Importiere dieselben Formate sowie FreeMind und XMind.</p>
+        </article>
+      </section>
+
+      <section class="mcp" aria-labelledby="mcp-title">
+        <h2 id="mcp-title">Mit KI-Assistenten nutzen (MCP)</h2>
+        <p>Melde dich an, lege im Konto ein API-Token an und verbinde einen MCP-Client mit <code>https://todomaps.org/mcp</code>. Der Assistent kann Karten lesen und Aufgaben verschieben.</p>
+        <pre><code>{
+  "mcpServers": {
+    "todomaps": {
+      "url": "https://todomaps.org/mcp",
+      "headers": {
+        "Authorization": "Bearer tm_your_token"
+      }
+    }
+  }
+}</code></pre>
+        <p>Danach reicht ein kurzer Auftrag, zum Beispiel: „Lege unter Einkauf die Aufgabe Milch an.“ Die Hilfe listet die Werkzeuge, darunter <code>create_map</code> und <code>move_node</code>.</p>
+      </section>
+
+      <section class="faq" aria-labelledby="faq-title">
+        <h2 id="faq-title">Fragen</h2>
+        <details>
+          <summary>Ist todomaps kostenlos?</summary>
+          <p>Ja. Du kannst ohne Konto starten. Ein Konto ist optional und dient dem Abgleich zwischen Geräten.</p>
+        </details>
+        <details>
+          <summary>Wo liegen die Daten?</summary>
+          <p>Ohne Anmeldung bleiben die Karten in diesem Browser. Mit Konto speichert der Server sie bei Hetzner in Deutschland.</p>
+        </details>
+        <details>
+          <summary>Kann ich meine Karten exportieren?</summary>
+          <p>Ja. Eine Karte geht als JSON, Markdown oder OPML raus. Mit Konto kannst du außerdem die gespeicherten Kontodaten exportieren.</p>
+        </details>
+        <details>
+          <summary>Was gilt für den Datenschutz?</summary>
+          <p>Es gibt kein Tracking, keine Werbung und keine externen Schriften. Die Einzelheiten stehen in der <a href="/datenschutz">Datenschutzerklärung</a>.</p>
+        </details>
+      </section>
+
+      <section class="cta-band">
+        <h2>Die erste Karte liegt schon bereit.</h2>
+        <p>Öffne den Editor und schreibe die nächste Aufgabe in den Baum.</p>
+        <div class="actions">
+          <a class="button primary" href="/app">Kostenlos starten</a>
+        </div>
       </section>
     </main>
     <footer class="site-footer">
       <span>todomaps</span>
-      <nav aria-label="Legal">
-        <a href="/help">Help</a>
+      <nav aria-label="Rechtliches">
+        <a href="/help">Hilfe</a>
+        <a href="/en/" hreflang="en">English</a>
         <a href="/impressum">Impressum</a>
         <a href="/datenschutz">Datenschutz</a>
       </nav>
