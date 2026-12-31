@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.todomaps.auth.CurrentUser;
@@ -40,6 +41,20 @@ public class MapController {
     @GetMapping("/{id}")
     public MapDtos.MapResponse get(@PathVariable UUID id) {
         return maps.get(currentUser.require(), id);
+    }
+
+    @GetMapping("/{id}/export")
+    public java.util.Map<String, Object> export(@PathVariable UUID id, @RequestParam String format) {
+        return maps.exportOutline(currentUser.require(), id, format);
+    }
+
+    @PostMapping("/import-outline")
+    @ResponseStatus(HttpStatus.CREATED)
+    public MapDtos.MapResponse importOutline(@RequestBody OutlineImport request) {
+        return maps.importOutline(currentUser.require(), request.format(), request.content(), request.encoding());
+    }
+
+    public record OutlineImport(String format, String content, String encoding) {
     }
 
     @PostMapping

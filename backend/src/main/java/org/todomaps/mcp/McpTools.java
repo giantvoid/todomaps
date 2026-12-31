@@ -262,6 +262,32 @@ public class McpTools {
                         schema(Map.of("mapId", prop("string", "Map id to publish.")), List.of("mapId")),
                         this::publish),
                 spec(
+                        "export_map",
+                        "Export one map as json, markdown, or opml. "
+                                + "Returns {format, filename, contentType, content}. "
+                                + "Markdown and OPML keep done state, due dates, priority, and notes. JSON keeps the full map. "
+                                + "Example: {\"mapId\":\"11111111-1111-1111-1111-111111111111\",\"format\":\"opml\"}.",
+                        schema(
+                                Map.of(
+                                        "mapId", prop("string", "Map id."),
+                                        "format", prop("string", "json, markdown, or opml.")),
+                                List.of("mapId", "format")),
+                        this::exportMap),
+                spec(
+                        "import_map",
+                        "Create a map from json, markdown, opml, FreeMind, or XMind. "
+                                + "format is json, markdown, opml, freemind, or xmind. "
+                                + "content is the file text. For xmind, content is the .xmind zip encoded as base64. "
+                                + "Returns the created map. "
+                                + "Example: {\"format\":\"markdown\",\"content\":\"# Launch\\n\\n- [ ] Ship\\n\"}.",
+                        schema(
+                                Map.of(
+                                        "format", prop("string", "json, markdown, opml, freemind, or xmind."),
+                                        "content", prop("string", "File text, or base64 for an XMind zip."),
+                                        "encoding", prop("string", "Optional. Use base64 when content is base64.")),
+                                List.of("format", "content")),
+                        this::importMap),
+                spec(
                         "unpublish_map",
                         "Retract a published map so its public URL stops working. Bumps the map version when a link was active. "
                                 + "Returns {unpublished:true}. Example: {\"mapId\":\"11111111-1111-1111-1111-111111111111\"}.",
@@ -540,6 +566,14 @@ public class McpTools {
         return text(Map.of("tasks", tasks));
     }
 
+    private CallToolResult exportMap(UserAccount user, Map<String, Object> args) {
+        return text(maps.exportOutline(user, mapId(args), textArg(args, "format")));
+    }
+
+    private CallToolResult importMap(UserAccount user, Map<String, Object> args) {
+        return text(maps.importOutline(user, textArg(args, "format"), contentArg(args), optionalText(args, "encoding")));
+    }
+
     private CallToolResult listTrash(UserAccount user, Map<String, Object> args) {
         return text(Map.of("items", trash.list(user)));
     }
@@ -740,6 +774,21 @@ public class McpTools {
 
     private static String nodeId(Map<String, Object> args, String name) {
         return textArg(args, name);
+    }
+
+    private static String contentArg(Map<String, Object> args) {
+        Object value = args.get("content");
+        if (value == null) {
+            throw new ToolArgumentException("content is required.");
+        }
+        String text = String.valueOf(value);
+        if (text.isBlank()) {
+            throw new ToolArgumentException("content is required.");
+        }
+        if (text.length() > 2_000_000) {
+            throw new ToolArgumentException("content is too large.");
+        }
+        return text;
     }
 
     private static String textArg(Map<String, Object> args, String name) {

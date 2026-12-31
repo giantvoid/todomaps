@@ -84,7 +84,9 @@ class McpToolsTest {
                 "set_note",
                 "list_due_tasks",
                 "publish_map",
-                "unpublish_map")) {
+                "unpublish_map",
+                "export_map",
+                "import_map")) {
             assertTrue(names.contains(name), name);
         }
         assertTrue(owner.listTools().tools().stream()
@@ -198,6 +200,13 @@ class McpToolsTest {
         assertTrue(ok(owner, "restore_trash", Map.of("trashId", nodeTrashId)).get("restored").asBoolean());
         assertTrue(ok(owner, "get_map", Map.of("mapId", mapId)).get("root").toString().contains(callId));
         ok(owner, "delete_node", Map.of("mapId", mapId, "nodeId", callId));
+
+        JsonNode exported = ok(owner, "export_map", Map.of("mapId", mapId, "format", "opml"));
+        assertTrue(exported.get("content").asString().contains("Write"));
+        assertError(other, "export_map", Map.of("mapId", mapId, "format", "opml"), "Map not found");
+        JsonNode imported = ok(owner, "import_map", Map.of("format", "opml", "content", exported.get("content").asString()));
+        assertTrue(imported.get("root").toString().contains("Write"));
+        assertError(owner, "import_map", Map.of("format", "opml"), "content");
 
         JsonNode deleted = ok(owner, "delete_map", Map.of("mapId", mapId));
         assertTrue(deleted.get("deleted").asBoolean());

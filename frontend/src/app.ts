@@ -31,8 +31,11 @@ import {
 } from "./model/due";
 import { isThemeId, type MapNode, type MindMap, type Priority, type ThemeId } from "./model/types";
 import { layoutMap, type LayoutResult } from "./layout/layout";
+import { freemindToMap } from "./io/freemind";
 import { jsonToMap, mapToJson } from "./io/jsonfmt";
 import { mapToMarkdown, markdownToMap } from "./io/markdown";
+import { mapToOpml, opmlToMap } from "./io/opml";
+import { xmindToMap } from "./io/xmind";
 import { migratePocStorage, readPocLocalStorage } from "./io/migrate";
 import { measureNode } from "./render/measure";
 import { MapView } from "./render/view";
@@ -205,6 +208,7 @@ export class App {
     $("detail-clear-due").addEventListener("click", () => this.clearDue());
     $("fit-view").addEventListener("click", () => this.fit());
     $("export-json").addEventListener("click", () => this.exportJson());
+    $("export-opml").addEventListener("click", () => this.exportOpml());
     $("export-md").addEventListener("click", () => this.exportMarkdown());
     $("import-file").addEventListener("click", () => ($("file-input") as HTMLInputElement).click());
     $("file-input").addEventListener("change", (event) => void this.importFile(event));
@@ -880,13 +884,28 @@ export class App {
     download(`${slug(this.map.title)}.md`, mapToMarkdown(this.map), "text/markdown");
   }
 
+  private exportOpml(): void {
+    if (!this.map) return;
+    download(`${slug(this.map.title)}.opml`, mapToOpml(this.map), "text/x-opml");
+  }
+
   private async importFile(event: Event): Promise<void> {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
     input.value = "";
     if (!file) return;
-    const text = await file.text();
-    const imported = file.name.toLowerCase().endsWith(".json") ? jsonToMap(text) : markdownToMap(text, file.name);
+    let imported;
+    try {
+      const name = file.name.toLowerCase();
+      if (name.endsWith(".xmind")) imported = await xmindToMap(await file.arrayBuffer(), file.name);
+      else if (name.endsWith(".mm")) imported = freemindToMap(await file.text(), file.name);
+      else if (name.endsWith(".opml")) imported = opmlToMap(await file.text(), file.name);
+      else if (name.endsWith(".json")) imported = jsonToMap(await file.text());
+      else imported = markdownToMap(await file.text(), file.name);
+    } catch (error) {
+      window.alert(error instanceof Error ? error.message : "Could not import that file");
+      return;
+    }
     imported.theme = this.map?.theme ?? "light";
     await this.store.putMap(imported);
     this.maps.push(imported);
