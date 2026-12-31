@@ -1,3 +1,4 @@
+import { dueBadge, dueStatus, localDate } from "../model/due";
 import { isDone, isTodo, progressLabel } from "../model/tree";
 import type { MapNode, MindMap } from "../model/types";
 import type { LayoutResult } from "../layout/layout";
@@ -5,6 +6,16 @@ import { edgePath } from "./edges";
 import type { ThemeDefinition } from "../themes/themes";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
+
+let markCanvas: HTMLCanvasElement | null = null;
+
+function markWidth(text: string, theme: ThemeDefinition): number {
+  if (!markCanvas) markCanvas = document.createElement("canvas");
+  const ctx = markCanvas.getContext("2d");
+  if (!ctx) return text.length * 7;
+  ctx.font = `700 11px ${theme.fontFamily}`;
+  return ctx.measureText(text).width;
+}
 
 export interface ViewState {
   selectedId: string | null;
@@ -58,6 +69,7 @@ export class MapView {
     this.svg.classList.toggle("mono", theme.mono);
     this.svg.classList.toggle("dense", layout.nodes.size > 400);
     const visible = view.visibleIds;
+    const today = localDate();
 
     for (const edge of layout.edges) {
       if (visible && !visible.has(edge.from) && !visible.has(edge.to)) continue;
@@ -143,17 +155,58 @@ export class MapView {
       label.textContent = node.text || " ";
       group.append(label);
 
+      this.nodeLayer.append(group);
       const progress = progressLabel(node);
+      const leftTodo = isTodo(node) && node.id !== map.root.id && box.side === "left";
+      let trail = leftTodo ? box.width / 2 - 28 : box.width / 2 - 8;
+      const place = (text: SVGTextElement, label: string) => {
+        text.setAttribute("x", String(trail));
+        group.append(text);
+        trail -= markWidth(label, theme) + 8;
+      };
       if (progress) {
         const badge = el("text", {
           class: "progress",
-          x: String(box.width / 2 - 8),
           y: "1",
           "text-anchor": "end",
           "dominant-baseline": "middle",
         });
         badge.textContent = progress;
-        group.append(badge);
+        place(badge, progress);
+      }
+
+      const due = dueBadge(node, today);
+      if (due) {
+        const status = dueStatus(node, today) ?? "soon";
+        const badge = el("text", {
+          class: `due due-${status}`,
+          y: "1",
+          "text-anchor": "end",
+          "dominant-baseline": "middle",
+        });
+        badge.textContent = due;
+        place(badge, due);
+      }
+      if (node.priority) {
+        const mark = el("text", {
+          class: `priority priority-${node.priority}`,
+          y: "1",
+          "text-anchor": "end",
+          "dominant-baseline": "middle",
+        });
+        const letter = node.priority[0]!.toUpperCase();
+        mark.textContent = letter;
+        place(mark, letter);
+      }
+      if (node.note) {
+        const mark = el("text", {
+          class: "note-mark",
+          y: "1",
+          "text-anchor": "end",
+          "dominant-baseline": "middle",
+        });
+        mark.textContent = "·";
+        place(mark, "·");
       }
 
       if (node.children.length > 0) {
@@ -168,7 +221,6 @@ export class MapView {
         group.append(twisty);
       }
 
-      this.nodeLayer.append(group);
       if (!node.collapsed) {
         for (const child of node.children) {
           if (layout.nodes.has(child.id)) draw(child);

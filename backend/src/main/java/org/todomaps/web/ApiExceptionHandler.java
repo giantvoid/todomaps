@@ -16,6 +16,7 @@ import org.todomaps.account.AccountNotFoundException;
 import org.todomaps.auth.InvalidMagicLinkException;
 import org.todomaps.auth.UnauthenticatedException;
 import org.todomaps.entitlement.EntitlementDeniedException;
+import org.todomaps.map.InvalidMapException;
 import org.todomaps.map.MapConflictException;
 import org.todomaps.map.MapNotFoundException;
 
@@ -35,6 +36,12 @@ public class ApiExceptionHandler {
     ResponseEntity<ProblemDetail> notFound(Exception ex) {
         String detail = ex instanceof NoResourceFoundException ? "Not found" : safe(ex.getMessage(), "Not found");
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(problem(HttpStatus.NOT_FOUND, "Not found", detail));
+    }
+
+    @ExceptionHandler(InvalidMapException.class)
+    ResponseEntity<ProblemDetail> invalidMap(InvalidMapException ex) {
+        return ResponseEntity.badRequest()
+                .body(problem(HttpStatus.BAD_REQUEST, "Bad request", safe(ex.getMessage(), "Invalid map")));
     }
 
     @ExceptionHandler({

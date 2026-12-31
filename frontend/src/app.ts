@@ -18,7 +18,17 @@ import {
   toggleDone,
   type DropPlace,
 } from "./model/tree";
-import { isThemeId, type MindMap, type ThemeId } from "./model/types";
+import {
+  collectDueTasks,
+  localDate,
+  normalizeTree,
+  revealNode,
+  setDue,
+  setNote,
+  setPriority,
+  type DueRange,
+} from "./model/due";
+import { isThemeId, type MindMap, type Priority, type ThemeId } from "./model/types";
 import { layoutMap, type LayoutResult } from "./layout/layout";
 import { jsonToMap, mapToJson } from "./io/jsonfmt";
 import { mapToMarkdown, markdownToMap } from "./io/markdown";
@@ -143,6 +153,7 @@ export class App {
       maps = [starter];
       meta.activeMapId = starter.id;
     }
+    for (const item of maps) normalizeTree(item.root);
     this.maps = maps;
     const active = maps.find((item) => item.id === meta.activeMapId) ?? maps[0]!;
     this.map = cloneMap(active);
@@ -167,6 +178,20 @@ export class App {
       if (isThemeId(value)) this.setTheme(value);
     });
     $("hide-done").addEventListener("click", () => this.toggleHideDone());
+    $("due-today").addEventListener("click", () => this.toggleDue("today"));
+    $("due-week").addEventListener("click", () => this.toggleDue("week"));
+    $("due-close").addEventListener("click", () => this.toggleDue(null));
+    $("due").addEventListener("click", (event) => {
+      if (event.target === $("due")) this.toggleDue(null);
+    });
+    $("details-btn").addEventListener("click", () => this.toggleDetails($("details").hidden !== false));
+    $("details-close").addEventListener("click", () => this.toggleDetails(false));
+    $("detail-due").addEventListener("change", () => this.commitDetails());
+    $("detail-time").addEventListener("change", () => this.commitDetails());
+    $("detail-priority").addEventListener("change", () => this.commitDetails());
+    $("detail-note").addEventListener("focus", () => this.snapshot());
+    $("detail-note").addEventListener("input", () => this.commitNote());
+    $("detail-clear-due").addEventListener("click", () => this.clearDue());
     $("fit-view").addEventListener("click", () => this.fit());
     $("export-json").addEventListener("click", () => this.exportJson());
     $("export-md").addEventListener("click", () => this.exportMarkdown());
@@ -330,6 +355,7 @@ export class App {
     });
     this.visibleStamp = visibleKey(this.currentVisible());
     if (this.editing) this.positionEditor();
+    this.syncDetails();
   }
 
   private currentVisible(): Set<string> | undefined {
@@ -506,6 +532,10 @@ export class App {
       if (event.key === "Escape") this.toggleSearch(false);
       return;
     }
+    if (!$("due").hidden) {
+      if (event.key === "Escape") this.toggleDue(null);
+      return;
+    }
     if (!$("help").hidden) {
       if (event.key === "Escape" || event.key === "?") this.toggleHelp(false);
       return;
@@ -520,6 +550,10 @@ export class App {
     }
     if (!$("conflict").hidden) return;
     if (typingInField && target !== $("canvas")) return;
+    if (!$("details").hidden && event.key === "Escape") {
+      this.toggleDetails(false);
+      return;
+    }
 
     const meta = event.ctrlKey || event.metaKey;
     if (meta && event.key.toLowerCase() === "z" && !event.shiftKey) {
@@ -779,6 +813,7 @@ export class App {
     await this.persist();
     const map = await this.store.getMap(id);
     if (!map) return;
+    normalizeTree(map.root);
     this.map = map;
     this.history.clear();
     this.selectedId = map.root.id;
@@ -1204,6 +1239,129 @@ export class App {
     } else {
       $("canvas").focus();
     }
+  }
+
+  private toggleDue(range: DueRange | null): void {
+    $("due").hidden = range === null;
+    if (!range) {
+      $("canvas").focus();
+      return;
+    }
+    $("due-title").textContent = range === "today" ? "Today" : "This week";
+    const maps = this.maps.map((item) => (this.map && item.id === this.map.id ? this.map : item));
+    const hits = collectDueTasks(maps, range, localDate());
+    const list = $("due-results");
+    list.replaceChildren();
+    $("due-empty").hidden = hits.length > 0;
+    for (const hit of hits) {
+      const item = document.createElement("li");
+      const title = document.createElement("strong");
+      title.textContent = hit.text || "(empty)";
+      const meta = document.createElement("span");
+      meta.className = "due-meta";
+      const when = hit.dueTime ? `${hit.due} ${hit.dueTime}` : hit.due;
+      meta.textContent = `${hit.mapTitle} · ${when} · ${hit.status}`;
+      item.append(title, meta);
+      item.addEventListener("click", () => void this.jumpTo(hit.mapId, hit.nodeId));
+      list.append(item);
+    }
+  }
+
+  private async jumpTo(mapId: string, nodeId: string): Promise<void> {
+    this.toggleDue(null);
+    if (!this.map || this.map.id !== mapId) await this.switchMap(mapId);
+    if (!this.map || !findNode(this.map.root, nodeId)) return;
+    this.snapshot();
+    revealNode(this.map.root, nodeId);
+    this.selectedId = nodeId;
+    this.touch();
+    this.panTo(nodeId);
+    this.keepSelectionClearOfDetails();
+  }
+
+  private panTo(nodeId: string): void {
+    const box = this.layout?.nodes.get(nodeId);
+    if (!box) return;
+    const rect = $("canvas").getBoundingClientRect();
+    this.camera.panX = rect.width / 2 - box.x * this.camera.zoom;
+    this.camera.panY = rect.height / 2 - box.y * this.camera.zoom;
+    this.render();
+  }
+
+  private toggleDetails(open: boolean): void {
+    $("details").hidden = !open;
+    if (open) {
+      this.syncDetails();
+      this.keepSelectionClearOfDetails();
+    } else {
+      $("canvas").focus();
+    }
+  }
+
+  private keepSelectionClearOfDetails(): void {
+    if ($("details").hidden || !this.selectedId || !this.layout) return;
+    const box = this.layout.nodes.get(this.selectedId);
+    if (!box) return;
+    const panel = $("details").getBoundingClientRect();
+    const canvas = $("canvas").getBoundingClientRect();
+    const nodeRight = canvas.left + this.camera.panX + (box.x + box.width / 2) * this.camera.zoom;
+    const limit = panel.left - 16;
+    if (nodeRight > limit) {
+      this.camera.panX -= nodeRight - limit;
+      this.render();
+    }
+  }
+
+  private syncDetails(): void {
+    const panel = $("details");
+    if (panel.hidden || !this.map || !this.selectedId) return;
+    const active = document.activeElement;
+    if (
+      panel.contains(active) &&
+      (active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement || active instanceof HTMLSelectElement)
+    ) {
+      return;
+    }
+    const node = findNode(this.map.root, this.selectedId);
+    if (!node) return;
+    ($("detail-due") as HTMLInputElement).value = node.due ?? "";
+    ($("detail-time") as HTMLInputElement).value = node.dueTime ?? "";
+    ($("detail-priority") as HTMLSelectElement).value = node.priority ?? "none";
+    ($("detail-note") as HTMLTextAreaElement).value = node.note ?? "";
+  }
+
+  private selectedNode() {
+    if (!this.map || !this.selectedId) return null;
+    return findNode(this.map.root, this.selectedId);
+  }
+
+  private commitDetails(): void {
+    const node = this.selectedNode();
+    if (!node) return;
+    this.snapshot();
+    const due = ($("detail-due") as HTMLInputElement).value;
+    const time = ($("detail-time") as HTMLInputElement).value.slice(0, 5);
+    const priority = ($("detail-priority") as HTMLSelectElement).value as Priority;
+    setDue(node, due || null, time || null);
+    setPriority(node, priority);
+    this.touch();
+    this.keepSelectionClearOfDetails();
+  }
+
+  private commitNote(): void {
+    const node = this.selectedNode();
+    if (!node) return;
+    setNote(node, ($("detail-note") as HTMLTextAreaElement).value);
+    this.touch();
+  }
+
+  private clearDue(): void {
+    const node = this.selectedNode();
+    if (!node) return;
+    this.snapshot();
+    setDue(node, null);
+    this.touch();
+    this.keepSelectionClearOfDetails();
   }
 
   private updateSearch(): void {

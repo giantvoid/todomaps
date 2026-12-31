@@ -1,0 +1,187 @@
+import type { MapNode, MindMap, Priority } from "./types";
+
+export const NOTE_LIMIT = 2000;
+
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+const PRIORITIES = new Set(["low", "medium", "high"]);
+
+export type DueStatus = "overdue" | "today" | "soon";
+export type DueRange = "today" | "week";
+
+export interface DueHit {
+  mapId: string;
+  mapTitle: string;
+  nodeId: string;
+  text: string;
+  path: string;
+  due: string;
+  dueTime?: string;
+  priority?: Exclude<Priority, "none">;
+  status: DueStatus | "later";
+}
+
+export function localDate(now = new Date()): string {
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+export function addDays(isoDate: string, days: number): string {
+  const [year, month, day] = isoDate.split("-").map(Number);
+  const date = new Date(year ?? 1970, (month ?? 1) - 1, (day ?? 1) + days);
+  return localDate(date);
+}
+
+export function weekEnd(isoDate: string): string {
+  const [year, month, day] = isoDate.split("-").map(Number);
+  const date = new Date(year ?? 1970, (month ?? 1) - 1, day ?? 1);
+  const weekday = date.getDay();
+  const toSunday = weekday === 0 ? 0 : 7 - weekday;
+  return addDays(isoDate, toSunday);
+}
+
+export function parseDue(value: unknown): string | undefined {
+  if (typeof value !== "string" || !DATE.test(value)) return undefined;
+  const [year, month, day] = value.split("-").map(Number);
+  const date = new Date(year ?? 0, (month ?? 1) - 1, day ?? 1);
+  if (date.getFullYear() !== year || date.getMonth() !== (month ?? 1) - 1 || date.getDate() !== day) {
+    return undefined;
+  }
+  return value;
+}
+
+export function parseDueTime(value: unknown): string | undefined {
+  return typeof value === "string" && TIME.test(value) ? value : undefined;
+}
+
+export function parsePriority(value: unknown): Exclude<Priority, "none"> | undefined {
+  return typeof value === "string" && PRIORITIES.has(value) ? (value as Exclude<Priority, "none">) : undefined;
+}
+
+export function parseNote(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const note = value.trim();
+  if (!note) return undefined;
+  return note.slice(0, NOTE_LIMIT);
+}
+
+export function applyNodeMeta(
+  node: MapNode,
+  raw: { due?: unknown; dueTime?: unknown; priority?: unknown; note?: unknown },
+): void {
+  const due = parseDue(raw.due);
+  const dueTime = due ? parseDueTime(raw.dueTime) : undefined;
+  const priority = parsePriority(raw.priority);
+  const note = parseNote(raw.note);
+  if (due) node.due = due;
+  else delete node.due;
+  if (dueTime) node.dueTime = dueTime;
+  else delete node.dueTime;
+  if (priority) node.priority = priority;
+  else delete node.priority;
+  if (note) node.note = note;
+  else delete node.note;
+}
+
+export function setDue(node: MapNode, due: string | null, dueTime?: string | null): void {
+  applyNodeMeta(node, {
+    due: due ?? "",
+    dueTime: due ? (dueTime ?? node.dueTime ?? "") : "",
+    priority: node.priority,
+    note: node.note,
+  });
+}
+
+export function setPriority(node: MapNode, priority: Priority): void {
+  applyNodeMeta(node, { due: node.due, dueTime: node.dueTime, priority, note: node.note });
+}
+
+export function setNote(node: MapNode, note: string): void {
+  applyNodeMeta(node, { due: node.due, dueTime: node.dueTime, priority: node.priority, note });
+}
+
+function nodeDone(node: MapNode): boolean {
+  if (node.children.length === 0) return node.done;
+  return node.children.every(nodeDone);
+}
+
+export function dueStatus(node: MapNode, today = localDate()): DueStatus | null {
+  if (!node.due || nodeDone(node)) return null;
+  if (node.due < today) return "overdue";
+  if (node.due === today) return "today";
+  if (node.due <= addDays(today, 3)) return "soon";
+  return null;
+}
+
+export function dueBadge(node: MapNode, today = localDate()): string | null {
+  const status = dueStatus(node, today);
+  if (!status) return null;
+  if (status === "today" && node.dueTime) return `Today ${node.dueTime}`;
+  if (status === "overdue") return "Overdue";
+  if (status === "today") return "Today";
+  return "Soon";
+}
+
+export function inDueRange(node: MapNode, range: DueRange, today = localDate()): boolean {
+  if (!node.due || nodeDone(node)) return false;
+  if (node.due < today) return true;
+  if (range === "today") return node.due === today;
+  return node.due <= weekEnd(today);
+}
+
+export function collectDueTasks(maps: MindMap[], range: DueRange, today = localDate()): DueHit[] {
+  const hits: DueHit[] = [];
+  for (const map of maps) {
+    const visit = (node: MapNode, parents: string[]) => {
+      const path = [...parents, node.text || "(empty)"];
+      if (node.due && inDueRange(node, range, today)) {
+        const status = dueStatus(node, today) ?? "later";
+        hits.push({
+          mapId: map.id,
+          mapTitle: map.title,
+          nodeId: node.id,
+          text: node.text,
+          path: path.join(" / "),
+          due: node.due,
+          ...(node.dueTime ? { dueTime: node.dueTime } : {}),
+          ...(node.priority ? { priority: node.priority } : {}),
+          status,
+        });
+      }
+      for (const child of node.children) visit(child, path);
+    };
+    visit(map.root, []);
+  }
+  hits.sort((left, right) => {
+    const due = left.due.localeCompare(right.due);
+    if (due !== 0) return due;
+    return (left.dueTime ?? "").localeCompare(right.dueTime ?? "");
+  });
+  return hits;
+}
+
+export function revealNode(root: MapNode, id: string): boolean {
+  if (root.id === id) return true;
+  for (const child of root.children) {
+    if (revealNode(child, id)) {
+      root.collapsed = false;
+      return true;
+    }
+  }
+  return false;
+}
+
+export function normalizeTree(node: MapNode): void {
+  applyNodeMeta(node, node);
+  for (const child of node.children) normalizeTree(child);
+}
+
+export function nodeChrome(node: MapNode, today = localDate()): string {
+  const badge = dueBadge(node, today) ?? "";
+  const priority = node.priority ? node.priority[0]!.toUpperCase() : "";
+  const note = node.note ? "note" : "";
+  return `${badge}|${priority}|${note}`;
+}
+

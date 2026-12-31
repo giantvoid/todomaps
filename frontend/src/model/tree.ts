@@ -1,3 +1,4 @@
+import { applyNodeMeta } from "./due";
 import { newId } from "./ids";
 import type { MapNode, MindMap, ThemeId } from "./types";
 
@@ -7,13 +8,15 @@ export interface LeafStats {
 }
 
 export function createNode(text = "", partial: Partial<MapNode> = {}): MapNode {
-  return {
+  const node: MapNode = {
     id: partial.id ?? newId(),
     text,
     done: partial.done ?? false,
     collapsed: partial.collapsed ?? false,
     children: partial.children ?? [],
   };
+  applyNodeMeta(node, partial);
+  return node;
 }
 
 export function isTodo(node: MapNode): boolean {
@@ -94,13 +97,15 @@ export function isDescendant(root: MapNode, ancestorId: string, maybeDescendantI
 }
 
 export function cloneNode(node: MapNode): MapNode {
-  return {
+  const copy: MapNode = {
     id: node.id,
     text: node.text,
     done: node.done,
     collapsed: node.collapsed,
     children: node.children.map(cloneNode),
   };
+  applyNodeMeta(copy, node);
+  return copy;
 }
 
 export function cloneMap(map: MindMap): MindMap {

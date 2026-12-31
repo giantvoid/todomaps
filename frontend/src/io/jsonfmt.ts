@@ -1,3 +1,4 @@
+import { applyNodeMeta } from "../model/due";
 import { cloneMap, createNode } from "../model/tree";
 import { isThemeId, type MapNode, type MindMap, type ThemeId } from "../model/types";
 import { newId, nowIso } from "../model/ids";
@@ -16,12 +17,14 @@ function reviveNode(raw: unknown): MapNode {
   if (!raw || typeof raw !== "object") return createNode("");
   const obj = raw as Record<string, unknown>;
   const children = Array.isArray(obj.children) ? obj.children.map(reviveNode) : [];
-  return createNode(typeof obj.text === "string" ? obj.text : "", {
+  const node = createNode(typeof obj.text === "string" ? obj.text : "", {
     id: typeof obj.id === "string" ? obj.id : newId(),
     done: Boolean(obj.done ?? obj.checked),
     collapsed: Boolean(obj.collapsed),
     children,
   });
+  applyNodeMeta(node, obj);
+  return node;
 }
 
 export function mapToJson(map: MindMap): string {

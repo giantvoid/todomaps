@@ -6,12 +6,18 @@ export type ThemeId =
   | "concrete"
   | "cyberpunk";
 
+export type Priority = "none" | "low" | "medium" | "high";
+
 export interface MapNode {
   id: string;
   text: string;
   done: boolean;
   collapsed: boolean;
   children: MapNode[];
+  due?: string;
+  dueTime?: string;
+  priority?: Exclude<Priority, "none">;
+  note?: string;
 }
 
 export interface MindMap {

@@ -1,6 +1,7 @@
+import { normalizeTree } from "../model/due";
 import { cloneMap } from "../model/tree";
 import { newId } from "../model/ids";
-import { isThemeId, type MindMap } from "../model/types";
+import { isThemeId, type MapNode, type MindMap } from "../model/types";
 import type { RemoteMap } from "./api";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -15,17 +16,19 @@ export function ensureMapUuid(map: MindMap): MindMap {
 }
 
 export function remoteToMap(remote: RemoteMap): MindMap {
-  return {
+  const map: MindMap = {
     id: remote.id,
     title: remote.title,
     theme: isThemeId(remote.theme) ? remote.theme : "light",
     hideDone: Boolean(remote.hideDone),
-    root: remote.root as MindMap["root"],
+    root: remote.root as MapNode,
     createdAt: remote.createdAt,
     updatedAt: remote.updatedAt,
     version: remote.version,
     ...(remote.publishSlug ? { publishSlug: remote.publishSlug } : {}),
   };
+  normalizeTree(map.root);
+  return map;
 }
 
 export function sameContent(left: MindMap, right: MindMap): boolean {

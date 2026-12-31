@@ -104,6 +104,7 @@ public class McpConfiguration {
         } catch (RuntimeException ex) {
             String message = ex.getMessage();
             if (ex instanceof org.todomaps.map.MapNotFoundException
+                    || ex instanceof org.todomaps.map.InvalidMapException
                     || ex instanceof org.todomaps.entitlement.EntitlementDeniedException
                     || ex instanceof org.todomaps.account.AccountNotFoundException) {
                 return toolError(message == null || message.isBlank() ? "Request failed" : message);

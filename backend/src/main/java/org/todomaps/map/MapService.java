@@ -146,7 +146,8 @@ public class MapService {
     public MapDtos.MapResponse replaceDocument(UserAccount user, UUID id, String title, String documentJson) {
         entitlements.require(user, Feature.SYNC);
         MapDocument map = requireOwned(user, id);
-        map.replace(title, map.getTheme(), map.isHideDone(), documentJson, Instant.now());
+        Object root = NodeFields.sanitizeRoot(objectMapper.readTree(documentJson), objectMapper);
+        map.replace(title, map.getTheme(), map.isHideDone(), objectMapper.writeValueAsString(root), Instant.now());
         return toResponse(map);
     }
 
@@ -183,7 +184,7 @@ public class MapService {
     }
 
     private String writeRoot(Object root) {
-        return objectMapper.writeValueAsString(root);
+        return objectMapper.writeValueAsString(NodeFields.sanitizeRoot(root, objectMapper));
     }
 
     private JsonNode readRoot(String document) {
