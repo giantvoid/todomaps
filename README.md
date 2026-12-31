@@ -69,7 +69,7 @@ mvn test
 
 ## Deploy
 
-See [docs/deploy.md](docs/deploy.md).
+See [docs/deploy.md](docs/deploy.md). Daily database backups are in [docs/backup.md](docs/backup.md).
 
 ## License
 

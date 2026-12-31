@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.todomaps.auth.CurrentUser;
+import org.todomaps.ratelimit.RateLimitService;
 import org.todomaps.token.ApiTokenService;
 
 @RestController
@@ -22,10 +23,12 @@ public class TokenController {
 
     private final ApiTokenService tokens;
     private final CurrentUser currentUser;
+    private final RateLimitService limits;
 
-    public TokenController(ApiTokenService tokens, CurrentUser currentUser) {
+    public TokenController(ApiTokenService tokens, CurrentUser currentUser, RateLimitService limits) {
         this.tokens = tokens;
         this.currentUser = currentUser;
+        this.limits = limits;
     }
 
     @GetMapping
@@ -36,7 +39,9 @@ public class TokenController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public CreatedTokenResponse create(@Valid @RequestBody CreateTokenRequest request) {
-        ApiTokenService.CreatedToken created = tokens.create(currentUser.require(), request.name());
+        var user = currentUser.require();
+        limits.checkTokenCreate(user.getId());
+        ApiTokenService.CreatedToken created = tokens.create(user, request.name());
         return new CreatedTokenResponse(created.token(), created.secret());
     }
 

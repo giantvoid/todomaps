@@ -18,12 +18,14 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.todomaps.account.LoginIdentityRepository;
+import org.todomaps.auth.ClientIp;
 import org.todomaps.auth.CurrentUser;
 import org.todomaps.auth.MagicLinkService;
 import org.todomaps.auth.SessionLogin;
 import org.todomaps.auth.TodomapsPrincipal;
 import org.todomaps.config.TodomapsProperties;
 import org.todomaps.entitlement.EntitlementService;
+import org.todomaps.ratelimit.RateLimitService;
 
 @RestController
 @RequestMapping("/api")
@@ -34,6 +36,7 @@ public class AuthController {
     private final CurrentUser currentUser;
     private final LoginIdentityRepository identities;
     private final EntitlementService entitlements;
+    private final RateLimitService limits;
     private final TodomapsProperties properties;
     private final boolean googleEnabled;
     private final boolean githubEnabled;
@@ -44,6 +47,7 @@ public class AuthController {
             CurrentUser currentUser,
             LoginIdentityRepository identities,
             EntitlementService entitlements,
+            RateLimitService limits,
             TodomapsProperties properties,
             @Value("${TODOMAPS_GOOGLE_CLIENT_ID:}") String googleId,
             @Value("${TODOMAPS_GOOGLE_CLIENT_SECRET:}") String googleSecret,
@@ -54,6 +58,7 @@ public class AuthController {
         this.currentUser = currentUser;
         this.identities = identities;
         this.entitlements = entitlements;
+        this.limits = limits;
         this.properties = properties;
         this.googleEnabled = configured(googleId) && configured(googleSecret);
         this.githubEnabled = configured(githubId) && configured(githubSecret);
@@ -81,7 +86,8 @@ public class AuthController {
 
     @PostMapping("/auth/magic-link")
     @ResponseStatus(HttpStatus.ACCEPTED)
-    public Map<String, String> magicLink(@Valid @RequestBody MagicLinkRequest request) {
+    public Map<String, String> magicLink(@Valid @RequestBody MagicLinkRequest request, HttpServletRequest http) {
+        limits.checkMagicLink(request.email(), ClientIp.of(http));
         magicLinks.request(request.email());
         return Map.of("message", "If the address is valid, a sign-in link is on its way.");
     }
@@ -89,6 +95,7 @@ public class AuthController {
     @GetMapping("/auth/magic")
     public void consumeMagic(
             @RequestParam String token, HttpServletRequest request, HttpServletResponse response) throws IOException {
+        limits.checkMagicConsume(ClientIp.of(request));
         var user = magicLinks.consume(token);
         sessionLogin.login(user, request, response);
         response.sendRedirect(properties.publicUrl() + "/app");

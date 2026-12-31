@@ -15,7 +15,8 @@ public final class ApiErrorWriter {
 
     public static void writeProblem(HttpServletResponse response, ObjectMapper mapper, HttpStatus status, String detail)
             throws IOException {
-        ProblemDetail problem = ApiExceptionHandler.problem(status, status.getReasonPhrase(), detail);
+        String title = status == HttpStatus.TOO_MANY_REQUESTS ? "Too many requests" : status.getReasonPhrase();
+        ProblemDetail problem = ApiExceptionHandler.problem(status, title, detail);
         byte[] body = mapper.writeValueAsBytes(problem);
         response.setStatus(status.value());
         response.setCharacterEncoding(StandardCharsets.UTF_8.name());

@@ -76,6 +76,9 @@ public class ApiErrorSanitizerFilter extends OncePerRequestFilter {
         if (status == HttpStatus.FORBIDDEN) {
             return "Forbidden";
         }
+        if (status == HttpStatus.TOO_MANY_REQUESTS) {
+            return "Too many requests";
+        }
         if (status == HttpStatus.NOT_FOUND) {
             return "Not found";
         }
