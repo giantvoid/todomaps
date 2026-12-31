@@ -26,6 +26,9 @@
         <label class="sr-only" for="theme-select">Theme</label>
         <select id="theme-select" title="Theme"></select>
         <button type="button" id="hide-done" title="Hide completed branches">Hide done</button>
+        <button type="button" id="due-today" title="Heute: overdue and due today">Today</button>
+        <button type="button" id="due-week" title="Diese Woche">Week</button>
+        <button type="button" id="details-btn" title="Due date, priority, and note">Details</button>
         <button type="button" id="fit-view" title="Fit map">Fit</button>
         <button type="button" id="export-json" title="Export JSON">JSON</button>
         <button type="button" id="export-md" title="Export Markdown">MD</button>
@@ -51,6 +54,32 @@
         <input id="search-input" type="search" placeholder="Search nodes" />
         <ul id="search-results"></ul>
       </div>
+      <div id="due" hidden>
+        <div class="panel">
+          <h1 id="due-title">Today</h1>
+          <p id="due-empty">Nothing due.</p>
+          <ul id="due-results"></ul>
+          <button type="button" id="due-close">Close</button>
+        </div>
+      </div>
+      <aside id="details" hidden>
+        <h2>Node</h2>
+        <label>Due <input id="detail-due" type="date" /></label>
+        <label>Time <input id="detail-time" type="time" /></label>
+        <label>Priority
+          <select id="detail-priority">
+            <option value="none">None</option>
+            <option value="low">Low</option>
+            <option value="medium">Medium</option>
+            <option value="high">High</option>
+          </select>
+        </label>
+        <label>Note <textarea id="detail-note" maxlength="2000" rows="4"></textarea></label>
+        <div class="row">
+          <button type="button" id="detail-clear-due">Clear due</button>
+          <button type="button" id="details-close">Close</button>
+        </div>
+      </aside>
       <div id="account" hidden>
         <div class="panel">
           <h1>Account</h1>
@@ -120,6 +149,7 @@
             <div><dt>Delete</dt><dd>Delete node</dd></div>
             <div><dt>Ctrl+Z / Ctrl+Y</dt><dd>Undo / redo</dd></div>
             <div><dt>Ctrl+K</dt><dd>Search</dd></div>
+            <div><dt>Details</dt><dd>Due date, priority, and note</dd></div>
             <div><dt>?</dt><dd>This help</dd></div>
             <div><dt>+ / −</dt><dd>Collapse or expand</dd></div>
           </dl>

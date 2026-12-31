@@ -97,11 +97,48 @@ class MapApiTest {
                 .andExpect(jsonPath("$.version").value(2))
                 .andExpect(jsonPath("$.theme").value("dark"));
 
+        String dated = """
+                {"version":2,"title":"Inbox","theme":"dark","hideDone":false,
+                "root":{"id":"root","text":"Inbox","done":false,"collapsed":false,"children":[
+                  {"id":"a","text":"Task","done":false,"collapsed":false,"due":"2026-12-31","dueTime":"09:30","priority":"high","note":"Bring the contract","children":[]}
+                ]}}
+                """;
+        mvc.perform(put("/api/maps/11111111-1111-1111-1111-111111111111").session(session).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(dated))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.root.children[0].due").value("2026-12-31"))
+                .andExpect(jsonPath("$.root.children[0].dueTime").value("09:30"))
+                .andExpect(jsonPath("$.root.children[0].priority").value("high"))
+                .andExpect(jsonPath("$.root.children[0].note").value("Bring the contract"));
+
+        String cleared = """
+                {"version":3,"title":"Inbox","theme":"dark","hideDone":false,
+                "root":{"id":"root","text":"Inbox","done":false,"collapsed":false,"children":[
+                  {"id":"a","text":"Task","done":false,"collapsed":false,"children":[]}
+                ]}}
+                """;
+        mvc.perform(put("/api/maps/11111111-1111-1111-1111-111111111111").session(session).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(cleared))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.root.children[0].due").doesNotExist());
+
+        String invalid = """
+                {"version":4,"title":"Inbox","theme":"dark","hideDone":false,
+                "root":{"id":"root","text":"Inbox","done":false,"collapsed":false,"due":"tomorrow","children":[]}}
+                """;
+        mvc.perform(put("/api/maps/11111111-1111-1111-1111-111111111111").session(session).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(invalid))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("due must be YYYY-MM-DD"));
+
         mvc.perform(put("/api/maps/11111111-1111-1111-1111-111111111111").session(session).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(update))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.server.version").value(2));
+                .andExpect(jsonPath("$.server.version").value(4));
 
         MvcResult exported = mvc.perform(get("/api/account/export").session(session))
                 .andExpect(status().isOk())

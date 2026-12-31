@@ -77,6 +77,10 @@ class McpToolsTest {
                 "set_done",
                 "search_nodes",
                 "list_open_tasks",
+                "set_due_date",
+                "set_priority",
+                "set_note",
+                "list_due_tasks",
                 "publish_map",
                 "unpublish_map")) {
             assertTrue(names.contains(name), name);
@@ -185,6 +189,71 @@ class McpToolsTest {
         assertError(owner, "get_map", Map.of("mapId", mapId), "Map not found");
         assertError(owner, "delete_map", Map.of("mapId", mapId), "Map not found");
         assertError(other, "delete_map", Map.of("mapId", mapId), "Map not found");
+
+        owner.closeGracefully();
+        other.closeGracefully();
+    }
+
+    @Test
+    void duePriorityAndNoteRoundTripThroughMcp() throws Exception {
+        String ownerCookie = login("owner-due@example.com");
+        String otherCookie = login("other-due@example.com");
+        McpSyncClient owner = client(token(ownerCookie));
+        McpSyncClient other = client(token(otherCookie));
+        owner.initialize();
+        other.initialize();
+
+        JsonNode created = ok(owner, "create_map", Map.of("title", "Due", "rootText", "Inbox"));
+        String mapId = created.get("id").asString();
+        String rootId = created.get("root").get("id").asString();
+        JsonNode withChild = ok(owner, "add_child", Map.of("mapId", mapId, "parentId", rootId, "text", "Call"));
+        String callId = withChild.get("root").get("children").get(0).get("id").asString();
+
+        JsonNode dated = ok(owner, "set_due_date", Map.of(
+                "mapId", mapId, "nodeId", callId, "due", "2026-12-31", "dueTime", "09:30"));
+        assertEquals("2026-12-31", dated.get("root").get("children").get(0).get("due").asString());
+        assertEquals("09:30", dated.get("root").get("children").get(0).get("dueTime").asString());
+        assertTrue(dated.get("version").asInt() > withChild.get("version").asInt());
+        assertError(owner, "set_due_date", Map.of("mapId", mapId, "nodeId", callId, "due", "31-12-2026"), "YYYY-MM-DD");
+        assertError(owner, "set_due_date", Map.of("mapId", mapId, "nodeId", "missing", "due", "2026-12-31"), "Node not found");
+        assertError(other, "set_due_date", Map.of("mapId", mapId, "nodeId", callId, "due", "2026-12-31"), "Map not found");
+
+        JsonNode prioritized = ok(owner, "set_priority", Map.of("mapId", mapId, "nodeId", callId, "priority", "high"));
+        assertEquals("high", prioritized.get("root").get("children").get(0).get("priority").asString());
+        assertError(owner, "set_priority", Map.of("mapId", mapId, "nodeId", callId, "priority", "urgent"), "priority must be");
+        assertError(other, "set_priority", Map.of("mapId", mapId, "nodeId", callId, "priority", "low"), "Map not found");
+
+        JsonNode noted = ok(owner, "set_note", Map.of("mapId", mapId, "nodeId", callId, "note", "Bring the contract"));
+        assertEquals("Bring the contract", noted.get("root").get("children").get(0).get("note").asString());
+        assertError(owner, "set_note", Map.of("mapId", mapId, "nodeId", "missing", "note", "Nope"), "Node not found");
+        assertError(other, "set_note", Map.of("mapId", mapId, "nodeId", callId, "note", "Stolen"), "Map not found");
+
+        JsonNode open = ok(owner, "list_open_tasks", Map.of("mapId", mapId));
+        assertEquals("2026-12-31", open.get("tasks").get(0).get("due").asString());
+        assertEquals("high", open.get("tasks").get(0).get("priority").asString());
+        assertEquals("Bring the contract", open.get("tasks").get(0).get("note").asString());
+
+        JsonNode hits = ok(owner, "search_nodes", Map.of("query", "call", "mapId", mapId));
+        assertEquals("09:30", hits.get("hits").get(0).get("dueTime").asString());
+
+        JsonNode due = ok(owner, "list_due_tasks", Map.of("from", "2026-12-31", "to", "2026-12-31", "mapId", mapId));
+        assertEquals(callId, due.get("tasks").get(0).get("nodeId").asString());
+        assertEquals(0, ok(owner, "list_due_tasks", Map.of("from", "2027-01-02", "to", "2027-01-03")).get("tasks").size());
+        assertError(owner, "list_due_tasks", Map.of("from", "2026-12-31", "mapId", missing()), "Map not found");
+        assertError(other, "list_due_tasks", Map.of("mapId", mapId), "Map not found");
+        assertFalse(ok(other, "list_due_tasks", Map.of("from", "2026-12-01", "to", "2026-12-31")).toString().contains(mapId));
+
+        JsonNode cleared = ok(owner, "set_due_date", Map.of("mapId", mapId, "nodeId", callId, "due", ""));
+        assertTrue(cleared.get("root").get("children").get(0).get("due") == null
+                || cleared.get("root").get("children").get(0).get("due").isNull());
+        ok(owner, "set_priority", Map.of("mapId", mapId, "nodeId", callId, "priority", "none"));
+        JsonNode clearedNote = ok(owner, "set_note", Map.of("mapId", mapId, "nodeId", callId, "note", ""));
+        assertTrue(clearedNote.get("root").get("children").get(0).get("priority") == null
+                || clearedNote.get("root").get("children").get(0).get("priority").isMissingNode()
+                || clearedNote.get("root").get("children").get(0).get("priority").isNull());
+        assertTrue(clearedNote.get("root").get("children").get(0).get("note") == null
+                || clearedNote.get("root").get("children").get(0).get("note").isMissingNode()
+                || clearedNote.get("root").get("children").get(0).get("note").isNull());
 
         owner.closeGracefully();
         other.closeGracefully();

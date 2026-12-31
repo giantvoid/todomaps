@@ -1,3 +1,4 @@
+import { dueBadge, nodeChrome } from "../model/due";
 import { isTodo, progressLabel } from "../model/tree";
 import type { MapNode } from "../model/types";
 import type { Size } from "../layout/layout";
@@ -18,7 +19,7 @@ function context(): CanvasRenderingContext2D {
 
 export function measureNode(node: MapNode, theme: ThemeDefinition): Size {
   const progress = progressLabel(node);
-  const key = `${theme.id}|${node.text}|${node.children.length}|${progress ?? ""}`;
+  const key = `${theme.id}|${node.text}|${node.children.length}|${progress ?? ""}|${nodeChrome(node)}`;
   const cached = cache.get(key);
   if (cached) return cached;
   const ctx = context();
@@ -29,7 +30,11 @@ export function measureNode(node: MapNode, theme: ThemeDefinition): Size {
   const groupChrome = node.children.length > 0 ? 28 : 0;
   const todoChrome = isTodo(node) ? 28 : 0;
   const progressChrome = progress ? ctx.measureText(progress).width + 16 : 0;
-  const extra = groupChrome + todoChrome + progressChrome + 20;
+  const badge = dueBadge(node);
+  ctx.font = `650 11px ${theme.fontFamily}`;
+  const badgeChrome = badge ? ctx.measureText(badge).width + 10 : 0;
+  const markChrome = (node.priority ? 14 : 0) + (node.note ? 12 : 0);
+  const extra = groupChrome + todoChrome + progressChrome + badgeChrome + markChrome + 20;
   const width = Math.min(MAX_TEXT + extra, Math.max(MIN_WIDTH, Math.ceil(metrics.width) + extra));
   const height = theme.mono ? 28 : 32;
   const size = { width, height };
@@ -39,7 +44,7 @@ export function measureNode(node: MapNode, theme: ThemeDefinition): Size {
 }
 
 export function estimateMeasure(node: MapNode): Size {
-  const extra = isTodo(node) ? 44 : 28;
-  const width = Math.min(280, Math.max(72, node.text.length * 8 + extra));
+  const extra = (isTodo(node) ? 44 : 28) + (dueBadge(node) ? 52 : 0) + (node.priority ? 12 : 0) + (node.note ? 10 : 0);
+  const width = Math.min(320, Math.max(72, node.text.length * 8 + extra));
   return { width, height: 32 };
 }

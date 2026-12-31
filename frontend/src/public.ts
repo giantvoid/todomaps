@@ -1,3 +1,4 @@
+import { applyNodeMeta } from "./model/due";
 import { isThemeId, type MapNode, type MindMap } from "./model/types";
 import { toggleCollapsed } from "./model/tree";
 import { layoutMap, type LayoutResult } from "./layout/layout";
@@ -15,13 +16,15 @@ function $(id: string): HTMLElement {
 function asNode(raw: unknown): MapNode {
   const value = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
   const children = Array.isArray(value.children) ? value.children.map(asNode) : [];
-  return {
+  const node: MapNode = {
     id: typeof value.id === "string" ? value.id : "node",
     text: typeof value.text === "string" ? value.text : "",
     done: Boolean(value.done),
     collapsed: Boolean(value.collapsed),
     children,
   };
+  applyNodeMeta(node, value);
+  return node;
 }
 
 function toMap(remote: PublicMap): MindMap {

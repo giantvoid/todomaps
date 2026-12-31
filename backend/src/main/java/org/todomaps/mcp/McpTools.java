@@ -158,7 +158,8 @@ public class McpTools {
                         "search_nodes",
                         "Search node text across the user's maps. The match is case-insensitive and looks for a substring. "
                                 + "mapId limits the search to one map. onlyOpen, when true, skips nodes that are done. "
-                                + "Returns {hits:[{mapId, mapTitle, nodeId, path, text, done}]}. path is the node texts from the root to the hit. "
+                                + "Returns {hits:[{mapId, mapTitle, nodeId, path, text, done, due, dueTime, priority, note}]}. "
+                                + "due, dueTime, priority, and note are null when unset. path is the node texts from the root to the hit. "
                                 + "Example: {\"query\":\"call\",\"onlyOpen\":true}.",
                         schema(
                                 Map.of(
@@ -171,12 +172,68 @@ public class McpTools {
                         "list_open_tasks",
                         "List open tasks across every map. A task is a node without children whose done flag is false. "
                                 + "mapId is optional and limits the list to one map. "
-                                + "Returns {tasks:[{mapId, mapTitle, nodeId, path, text}]}. path is the node texts from the root to the task. "
+                                + "Returns {tasks:[{mapId, mapTitle, nodeId, path, text, done, due, dueTime, priority, note}]}. "
+                                + "due, dueTime, priority, and note are null when unset. path is the node texts from the root to the task. "
                                 + "Example: {}.",
                         schema(
                                 Map.of("mapId", prop("string", "Optional map id. Omit to list open tasks from every map.")),
                                 List.of()),
                         this::listOpenTasks),
+                spec(
+                        "set_due_date",
+                        "Set or clear a node's due date. due is YYYY-MM-DD. An empty due clears the date and time. "
+                                + "dueTime is optional HH:MM and requires a due date. Omit dueTime to keep the current time. "
+                                + "Bumps the map version. Returns the updated map. "
+                                + "Example: {\"mapId\":\"11111111-1111-1111-1111-111111111111\",\"nodeId\":\"task-2\",\"due\":\"2026-12-31\",\"dueTime\":\"09:30\"}.",
+                        schema(
+                                Map.of(
+                                        "mapId", prop("string", "Map id."),
+                                        "nodeId", prop("string", "Node id."),
+                                        "due", prop("string", "Due date as YYYY-MM-DD. Empty string clears the due date."),
+                                        "dueTime", prop("string", "Optional time as HH:MM. Empty string clears the time.")),
+                                List.of("mapId", "nodeId", "due")),
+                        this::setDueDate),
+                spec(
+                        "set_priority",
+                        "Set a node's priority to none, low, medium, or high. none clears the priority. "
+                                + "Bumps the map version. Returns the updated map. "
+                                + "Example: {\"mapId\":\"11111111-1111-1111-1111-111111111111\",\"nodeId\":\"task-2\",\"priority\":\"high\"}.",
+                        schema(
+                                Map.of(
+                                        "mapId", prop("string", "Map id."),
+                                        "nodeId", prop("string", "Node id."),
+                                        "priority", prop("string", "none, low, medium, or high.")),
+                                List.of("mapId", "nodeId", "priority")),
+                        this::setPriority),
+                spec(
+                        "set_note",
+                        "Set or clear a node's note. An empty note clears it. Notes can be up to 2000 characters. "
+                                + "Bumps the map version. Returns the updated map. "
+                                + "Example: {\"mapId\":\"11111111-1111-1111-1111-111111111111\",\"nodeId\":\"task-2\",\"note\":\"Call after lunch\"}.",
+                        schema(
+                                Map.of(
+                                        "mapId", prop("string", "Map id."),
+                                        "nodeId", prop("string", "Node id."),
+                                        "note", prop("string", "Note text. Empty string clears the note.")),
+                                List.of("mapId", "nodeId", "note")),
+                        this::setNote),
+                spec(
+                        "list_due_tasks",
+                        "List nodes with a due date in an inclusive range, across maps. "
+                                + "from and to are YYYY-MM-DD. When both are omitted, the range is today through the next 6 days. "
+                                + "today is the client's local date and is used only when from or to is omitted. "
+                                + "onlyOpen defaults to true and skips done nodes. mapId limits the list to one map. "
+                                + "Returns {tasks:[{mapId, mapTitle, nodeId, path, text, done, due, dueTime, priority, note}]}. "
+                                + "Example: {\"from\":\"2026-12-31\",\"to\":\"2027-01-06\"}.",
+                        schema(
+                                Map.of(
+                                        "from", prop("string", "Optional start date, YYYY-MM-DD."),
+                                        "to", prop("string", "Optional end date, YYYY-MM-DD."),
+                                        "today", prop("string", "Optional local date used when from or to is omitted."),
+                                        "mapId", prop("string", "Optional map id."),
+                                        "onlyOpen", prop("boolean", "Optional. Defaults to true.")),
+                                List.of()),
+                        this::listDueTasks),
                 spec(
                         "publish_map",
                         "Publish a map at a stable read-only URL. Publishing an already published map returns the same link. "
@@ -368,6 +425,89 @@ public class McpTools {
         return text(Map.of("hits", hits));
     }
 
+    private CallToolResult setDueDate(UserAccount user, Map<String, Object> args) {
+        MapDtos.MapResponse current = maps.get(user, mapId(args));
+        Map<String, Object> root = tree(current);
+        Map<String, Object> node = requireNode(root, nodeId(args, "nodeId"));
+        String due = rawText(args, "due");
+        if (due == null) {
+            node.remove("due");
+            node.remove("dueTime");
+        } else {
+            node.put("due", dateArg(due, "due"));
+            if (args.containsKey("dueTime")) {
+                String dueTime = rawText(args, "dueTime");
+                if (dueTime == null) {
+                    node.remove("dueTime");
+                } else {
+                    node.put("dueTime", timeArg(dueTime));
+                }
+            }
+        }
+        return save(user, current, root);
+    }
+
+    private CallToolResult setPriority(UserAccount user, Map<String, Object> args) {
+        MapDtos.MapResponse current = maps.get(user, mapId(args));
+        Map<String, Object> root = tree(current);
+        Map<String, Object> node = requireNode(root, nodeId(args, "nodeId"));
+        String priority = textArg(args, "priority");
+        if ("none".equals(priority)) {
+            node.remove("priority");
+        } else if (priority.equals("low") || priority.equals("medium") || priority.equals("high")) {
+            node.put("priority", priority);
+        } else {
+            throw new ToolArgumentException("priority must be none, low, medium, or high.");
+        }
+        return save(user, current, root);
+    }
+
+    private CallToolResult setNote(UserAccount user, Map<String, Object> args) {
+        MapDtos.MapResponse current = maps.get(user, mapId(args));
+        Map<String, Object> root = tree(current);
+        Map<String, Object> node = requireNode(root, nodeId(args, "nodeId"));
+        String note = rawText(args, "note");
+        if (note == null) {
+            node.remove("note");
+        } else if (note.length() > 2000) {
+            throw new ToolArgumentException("note must be at most 2000 characters.");
+        } else {
+            node.put("note", note);
+        }
+        return save(user, current, root);
+    }
+
+    private CallToolResult listDueTasks(UserAccount user, Map<String, Object> args) {
+        String today = optionalText(args, "today");
+        if (today == null) {
+            today = java.time.LocalDate.now(java.time.ZoneOffset.UTC).toString();
+        } else {
+            today = dateArg(today, "today");
+        }
+        String fromArg = optionalText(args, "from");
+        String toArg = optionalText(args, "to");
+        final String from = fromArg == null ? today : dateArg(fromArg, "from");
+        final String to = toArg == null ? java.time.LocalDate.parse(today).plusDays(6).toString() : dateArg(toArg, "to");
+        if (from.compareTo(to) > 0) {
+            throw new ToolArgumentException("from must be on or before to.");
+        }
+        boolean onlyOpen = args.get("onlyOpen") == null || boolArg(args, "onlyOpen");
+        List<Map<String, Object>> tasks = new ArrayList<>();
+        for (MapDtos.MapResponse map : mapsFor(user, args)) {
+            walk(tree(map), List.of(), (node, path) -> {
+                Object due = node.get("due");
+                if (!(due instanceof String date) || date.compareTo(from) < 0 || date.compareTo(to) > 0) {
+                    return;
+                }
+                if (onlyOpen && done(node)) {
+                    return;
+                }
+                tasks.add(hit(map, node, path));
+            });
+        }
+        return text(Map.of("tasks", tasks));
+    }
+
     private CallToolResult listOpenTasks(UserAccount user, Map<String, Object> args) {
         List<Map<String, Object>> tasks = new ArrayList<>();
         for (MapDtos.MapResponse map : mapsFor(user, args)) {
@@ -487,7 +627,44 @@ public class McpTools {
         hit.put("path", path);
         hit.put("text", String.valueOf(node.get("text")));
         hit.put("done", done(node));
+        hit.put("due", node.get("due"));
+        hit.put("dueTime", node.get("dueTime"));
+        hit.put("priority", node.get("priority"));
+        hit.put("note", node.get("note"));
         return hit;
+    }
+
+    private Map<String, Object> requireNode(Map<String, Object> root, String id) {
+        Map<String, Object> node = find(root, id);
+        if (node == null) {
+            throw new ToolArgumentException("Node not found. Call get_map and use a node id from that tree.");
+        }
+        return node;
+    }
+
+    private static String rawText(Map<String, Object> args, String name) {
+        Object value = args.get(name);
+        if (value == null) {
+            return null;
+        }
+        String text = String.valueOf(value).trim();
+        return text.isEmpty() ? null : text;
+    }
+
+    private static String dateArg(String value, String name) {
+        try {
+            return org.todomaps.map.NodeFields.requireDate(value);
+        } catch (org.todomaps.map.InvalidMapException ex) {
+            throw new ToolArgumentException(name + " must be YYYY-MM-DD.");
+        }
+    }
+
+    private static String timeArg(String value) {
+        try {
+            return org.todomaps.map.NodeFields.requireTime(value);
+        } catch (org.todomaps.map.InvalidMapException ex) {
+            throw new ToolArgumentException("dueTime must be HH:MM.");
+        }
     }
 
     private CallToolResult text(Object value) {

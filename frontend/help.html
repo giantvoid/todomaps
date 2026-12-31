@@ -44,6 +44,9 @@
       <h2>Mouse and touch</h2>
       <p>Drag the canvas to pan. Scroll or pinch to zoom. Drag a node onto another node to reparent it. Click a checkbox to mark a task. Click the twisty to collapse a branch. Hide done hides completed branches.</p>
 
+      <h2>Due dates, priority, and notes</h2>
+      <p>These are free features. Select a node and open Details to set a due date, an optional time, a priority, or a note. Clear due removes the date. Open tasks show a small Overdue, Today, or Soon badge. Today, also called Heute, lists overdue tasks and tasks due today across every map. Week, also called Diese Woche, lists overdue tasks and tasks due from today through Sunday. Click a row to jump to that node.</p>
+
       <h2>Maps, themes, files</h2>
       <p>The top bar switches, creates, renames, and deletes maps. Each map keeps its own theme: Light, Dark, ASCII Light, ASCII Dark, Concrete, or Cyberpunk. JSON and Markdown export and import the current map.</p>
 
@@ -80,7 +83,11 @@
           <tr><td><code>delete_map</code></td><td>Delete a map.</td></tr>
           <tr><td><code>set_done</code></td><td>Mark a task done or open.</td></tr>
           <tr><td><code>search_nodes</code></td><td>Search node text, optionally in one map and only open nodes.</td></tr>
-          <tr><td><code>list_open_tasks</code></td><td>List open tasks across maps, with map, node id, and path. Optional map id limits the list.</td></tr>
+          <tr><td><code>list_open_tasks</code></td><td>List open tasks across maps, with map, node id, path, due date, priority, and note. Optional map id limits the list.</td></tr>
+          <tr><td><code>set_due_date</code></td><td>Set a due date as YYYY-MM-DD and an optional time as HH:MM. An empty due clears both.</td></tr>
+          <tr><td><code>set_priority</code></td><td>Set priority to none, low, medium, or high.</td></tr>
+          <tr><td><code>set_note</code></td><td>Set or clear a note of up to 2000 characters.</td></tr>
+          <tr><td><code>list_due_tasks</code></td><td>List nodes with a due date in an inclusive from/to range. Omitted dates mean today through the next 6 days.</td></tr>
           <tr><td><code>publish_map</code></td><td>Publish a read-only link.</td></tr>
           <tr><td><code>unpublish_map</code></td><td>Retract that link.</td></tr>
         </tbody>
@@ -112,7 +119,10 @@ curl -X DELETE -H "Authorization: Bearer tm_your_token" \
   https://todomaps.org/api/maps/11111111-1111-1111-1111-111111111111/publish
 
 curl https://todomaps.org/api/public/maps/publicslug12</code></pre>
-      <p><code>GET /api/maps</code> lists maps. <code>GET</code>, <code>PUT</code>, and <code>DELETE /api/maps/{id}</code> read, replace, and delete one map. <code>PUT</code> must send the current <code>version</code>. A stale version returns 409. Publish uses <code>POST</code> and <code>DELETE /api/maps/{id}/publish</code>. A published map is readable without a token at <code>GET /api/public/maps/{slug}</code>.</p>
+      <p><code>GET /api/maps</code> lists maps. <code>GET</code>, <code>PUT</code>, and <code>DELETE /api/maps/{id}</code> read, replace, and delete one map. <code>PUT</code> must send the current <code>version</code>. A stale version returns 409. A node may include <code>due</code> as YYYY-MM-DD, optional <code>dueTime</code> as HH:MM, <code>priority</code> as low, medium, or high, and <code>note</code>. Omit those fields, or send them empty, to clear them. An invalid date returns 400. Publish uses <code>POST</code> and <code>DELETE /api/maps/{id}/publish</code>. A published map is readable without a token at <code>GET /api/public/maps/{slug}</code>.</p>
+      <pre><code>curl -X PUT -H "Authorization: Bearer tm_your_token" -H "Content-Type: application/json" \
+  -d '{"version":2,"title":"Akquise","theme":"light","hideDone":false,"root":{"id":"root","text":"Inbox","done":false,"collapsed":false,"children":[{"id":"task","text":"Call","done":false,"collapsed":false,"due":"2026-12-31","dueTime":"09:30","priority":"high","note":"Bring the contract","children":[]}]}}' \
+  https://todomaps.org/api/maps/11111111-1111-1111-1111-111111111111</code></pre>
 
       <h2 lang="de">API-Tokens und MCP</h2>
       <div lang="de">
@@ -142,13 +152,17 @@ curl https://todomaps.org/api/public/maps/publicslug12</code></pre>
             <tr><td><code>delete_map</code></td><td>Eine Karte löschen.</td></tr>
             <tr><td><code>set_done</code></td><td>Eine Aufgabe erledigen oder wieder öffnen.</td></tr>
             <tr><td><code>search_nodes</code></td><td>Knotentext suchen, optional in einer Karte und nur in offenen Knoten.</td></tr>
-            <tr><td><code>list_open_tasks</code></td><td>Offene Aufgaben aller Karten mit Karte, Knoten-Id und Pfad auflisten. Eine optionale Karten-Id grenzt die Liste ein.</td></tr>
+            <tr><td><code>list_open_tasks</code></td><td>Offene Aufgaben aller Karten mit Karte, Knoten-Id, Pfad, Fälligkeit, Priorität und Notiz auflisten. Eine optionale Karten-Id grenzt die Liste ein.</td></tr>
+            <tr><td><code>set_due_date</code></td><td>Ein Fälligkeitsdatum als YYYY-MM-DD und optional eine Uhrzeit als HH:MM setzen. Ein leeres due löscht beides.</td></tr>
+            <tr><td><code>set_priority</code></td><td>Priorität auf none, low, medium oder high setzen.</td></tr>
+            <tr><td><code>set_note</code></td><td>Eine Notiz mit bis zu 2000 Zeichen setzen oder löschen.</td></tr>
+            <tr><td><code>list_due_tasks</code></td><td>Knoten mit Fälligkeit in einem einschließenden Bereich from/to auflisten. Ohne Daten gilt heute bis in 6 Tagen.</td></tr>
             <tr><td><code>publish_map</code></td><td>Einen Nur-Lese-Link veröffentlichen.</td></tr>
             <tr><td><code>unpublish_map</code></td><td>Diesen Link zurückziehen.</td></tr>
           </tbody>
         </table>
         <p>Jede Änderung erhöht die Kartenversion, damit ein offener Editor und eine veröffentlichte Seite den neuen Baum übernehmen. <code>move_node</code> verwendet eine nullbasierte <code>position</code> unter den Kindern des neuen Elternknotens, nachdem der Knoten an der alten Stelle entfernt wurde. Ohne <code>position</code> wird angehängt.</p>
-        <p>Dasselbe Token gilt für die REST-API. <code>GET /api/maps</code> listet Karten. <code>GET</code>, <code>PUT</code> und <code>DELETE /api/maps/{id}</code> lesen, ersetzen und löschen eine Karte. <code>PUT</code> muss die aktuelle <code>version</code> senden. Eine veraltete Version liefert 409. Veröffentlichen geht mit <code>POST</code> und <code>DELETE /api/maps/{id}/publish</code>. Eine veröffentlichte Karte ist ohne Token unter <code>GET /api/public/maps/{slug}</code> lesbar.</p>
+        <p>Dasselbe Token gilt für die REST-API. <code>GET /api/maps</code> listet Karten. <code>GET</code>, <code>PUT</code> und <code>DELETE /api/maps/{id}</code> lesen, ersetzen und löschen eine Karte. <code>PUT</code> muss die aktuelle <code>version</code> senden. Eine veraltete Version liefert 409. Ein Knoten darf <code>due</code> als YYYY-MM-DD, optional <code>dueTime</code> als HH:MM, <code>priority</code> als low, medium oder high und <code>note</code> enthalten. Fehlende oder leere Felder löschen den Wert. Ein ungültiges Datum liefert 400. Veröffentlichen geht mit <code>POST</code> und <code>DELETE /api/maps/{id}/publish</code>. Eine veröffentlichte Karte ist ohne Token unter <code>GET /api/public/maps/{slug}</code> lesbar.</p>
         <pre><code>curl -H "Authorization: Bearer tm_your_token" https://todomaps.org/api/maps</code></pre>
       </div>
     </main>
