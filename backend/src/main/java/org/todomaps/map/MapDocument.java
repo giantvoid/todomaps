@@ -123,6 +123,11 @@ public class MapDocument {
         return publishedAt;
     }
 
+    public void bump(Instant updatedAt) {
+        this.version = this.version + 1;
+        this.updatedAt = updatedAt;
+    }
+
     public void publish(String slug, Instant publishedAt) {
         this.publishSlug = slug;
         this.publishedAt = publishedAt;

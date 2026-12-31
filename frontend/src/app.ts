@@ -41,9 +41,11 @@ import {
   SyncConflict,
   uploadLocalMaps,
 } from "./sync/session";
-import { ensureMapUuid } from "./sync/maps";
+import { ensureMapUuid, remoteToMap } from "./sync/maps";
 import {
   createToken,
+  getRemoteMap,
+  listMapVersions,
   listTokens,
   publishRemoteMap,
   revokeToken,
@@ -90,6 +92,7 @@ export class App {
   private renamingMap = false;
   private session: MeResponse | null = null;
   private syncing = false;
+  private clean = true;
   private conflict: { local: MindMap; server: MindMap } | null = null;
   private drag:
     | { kind: "pan"; x: number; y: number; panX: number; panY: number }
@@ -110,6 +113,10 @@ export class App {
     this.fit();
     $("canvas").classList.add("ready");
     $("canvas").focus();
+    window.setInterval(() => void this.pullRemote(), 2500);
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") void this.pullRemote();
+    });
     if ("serviceWorker" in navigator && import.meta.env.PROD) {
       void navigator.serviceWorker.register("/sw.js");
     }
@@ -275,6 +282,7 @@ export class App {
 
   private touch(): void {
     if (!this.map) return;
+    this.clean = false;
     this.map.updatedAt = nowIso();
     this.scheduleSave();
     this.fillMapSelect();
@@ -1052,6 +1060,7 @@ export class App {
       await this.store.setMeta(meta);
       this.fillMapSelect();
       this.render();
+      this.clean = !this.conflict;
       this.setSyncStatus(this.conflict ? "Conflict" : "Synced");
     } catch {
       this.setSyncStatus("Offline");
@@ -1092,12 +1101,44 @@ export class App {
       else delete this.map.publishSlug;
       this.map.updatedAt = saved.updatedAt;
       await this.store.putMap(this.map);
+      this.clean = true;
       this.setSyncStatus("Synced");
     } catch (error) {
       if (error instanceof SyncConflict && this.map) {
         this.openConflict(this.map, error.server);
         return;
       }
+      this.setSyncStatus("Offline");
+    }
+  }
+
+  private async pullRemote(): Promise<void> {
+    if (document.visibilityState === "hidden") return;
+    if (!this.map || !this.session?.authenticated || this.syncing || this.conflict || this.editing || !this.clean) {
+      return;
+    }
+    if (this.map.version == null) return;
+    try {
+      const versions = await listMapVersions();
+      const summary = versions.find((item) => item.id === this.map?.id);
+      if (!summary) {
+        await this.syncAllMaps();
+        return;
+      }
+      if (summary.version === this.map.version) return;
+      const remote = await getRemoteMap(this.map.id);
+      if (!remote || remote.version === this.map.version || !this.clean || this.editing) return;
+      const next = remoteToMap(remote);
+      const selected = this.selectedId;
+      this.map = next;
+      this.selectedId = selected && findNode(next.root, selected) ? selected : next.root.id;
+      const index = this.maps.findIndex((item) => item.id === next.id);
+      if (index >= 0) this.maps[index] = cloneMap(next);
+      await this.store.putMap(next);
+      this.fillMapSelect();
+      this.render();
+      this.setSyncStatus("Synced");
+    } catch {
       this.setSyncStatus("Offline");
     }
   }

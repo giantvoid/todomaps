@@ -111,8 +111,10 @@ public class MapService {
     public MapDtos.PublishResponse publish(UserAccount user, UUID id, String publicUrl) {
         entitlements.require(user, Feature.PUBLISH);
         MapDocument map = requireOwned(user, id);
+        Instant now = Instant.now();
         if (map.getPublishSlug() == null) {
-            map.publish(newSlug(), Instant.now());
+            map.publish(newSlug(), now);
+            map.bump(now);
         }
         return new MapDtos.PublishResponse(map.getPublishSlug(), publicUrl + "/p/" + map.getPublishSlug(), map.getPublishedAt());
     }
@@ -121,7 +123,10 @@ public class MapService {
     public void unpublish(UserAccount user, UUID id) {
         entitlements.require(user, Feature.PUBLISH);
         MapDocument map = requireOwned(user, id);
-        map.unpublish();
+        if (map.getPublishSlug() != null) {
+            map.unpublish();
+            map.bump(Instant.now());
+        }
     }
 
     @Transactional(readOnly = true)

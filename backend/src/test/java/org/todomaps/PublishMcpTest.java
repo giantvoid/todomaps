@@ -69,7 +69,7 @@ class PublishMcpTest {
         assertEquals("Write docs", live.get("root").get("children").get(0).get("text").asString());
 
         send(cookie, "PUT", "/api/maps/" + mapId, """
-                {"version":1,"title":"Inbox","theme":"light","hideDone":false,
+                {"version":2,"title":"Inbox","theme":"light","hideDone":false,
                 "root":{"id":"root","text":"Inbox","done":false,"collapsed":false,"children":[
                 {"id":"task","text":"Ship M3","done":false,"collapsed":false,"children":[]}]}}
                 """);

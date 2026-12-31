@@ -108,14 +108,14 @@ class ErrorContractTest {
         assertJsonRpc(unknownRoute);
 
         HttpResponse<String> unknownTool = mcp(secret, session, """
-                {"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"create_map","arguments":{}}}
+                {"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"does_not_exist","arguments":{}}}
                 """);
         assertJsonRpc(unknownTool);
         String toolBody = unknownTool.body();
-        assertTrue(toolBody.contains("create_map"), toolBody);
+        assertTrue(toolBody.contains("does_not_exist"), toolBody);
         assertFalse(toolBody.contains("invalid_tool_name"), toolBody);
         JsonNode toolError = mapper.readTree(jsonPayload(toolBody)).path("error");
-        assertEquals("Unknown tool: create_map", toolError.path("message").asString());
+        assertEquals("Unknown tool: does_not_exist", toolError.path("message").asString());
 
         HttpResponse<String> internal = mcp(secret, session, """
                 {"jsonrpc":"2.0","id":10,"method":"tools/call","params":{"name":"get_map","arguments":{"mapId":"not-a-uuid"}}}

@@ -92,6 +92,12 @@ export async function importMaps(maps: unknown[]): Promise<RemoteMap[]> {
   return (await response.json()) as RemoteMap[];
 }
 
+export async function listMapVersions(): Promise<Array<{ id: string; version: number }>> {
+  const response = await request("/api/maps");
+  if (!response.ok) throw new Error("Could not load maps");
+  return (await response.json()) as Array<{ id: string; version: number }>;
+}
+
 export async function listRemoteMaps(): Promise<RemoteMap[]> {
   const response = await request("/api/maps");
   if (!response.ok) throw new Error("Could not load maps");
