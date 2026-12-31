@@ -123,6 +123,34 @@ try {
   extra = "Live item";
   await page.waitForFunction(() => document.body.textContent?.includes("Live item"), null, { timeout: 8000 });
 
+  const fresh = await browser.newPage({ viewport: { width: 1280, height: 800 }, locale: "de-DE" });
+  await fresh.goto(`${origin}/app`, { waitUntil: "domcontentloaded" });
+  await fresh.waitForSelector("#canvas.ready", { timeout: 10000 });
+  const starter = await fresh.evaluate(() => ({
+    options: [...document.querySelectorAll("#map-select option")].map((option) => option.textContent),
+    nodes: document.querySelectorAll("#canvas .node").length,
+    emptyHidden: document.querySelector("#empty-state")?.hasAttribute("hidden") ?? false,
+    german: document.body.textContent?.includes("Tastatur") ?? false,
+  }));
+  if (starter.options.length === 0) throw new Error("fresh visitor map selector is empty");
+  if (starter.nodes < 2) throw new Error("fresh visitor canvas is blank");
+  if (!starter.emptyHidden) throw new Error("fresh visitor saw the empty state");
+  if (!starter.german) throw new Error("fresh German visitor did not get the German example map");
+  await fresh.keyboard.press("Control+F");
+  await fresh.waitForSelector("#search:not([hidden])", { timeout: 3000 });
+  await fresh.keyboard.press("Escape");
+  const node = fresh.locator("#canvas .node").nth(1);
+  await node.click({ button: "right" });
+  await fresh.waitForSelector("#node-menu:not([hidden])", { timeout: 3000 });
+  await fresh.close();
+
+  const privacy = await fetch(`${origin}/privacy`);
+  if (!privacy.ok) throw new Error(`privacy page status ${privacy.status}`);
+  const privacyHtml = await privacy.text();
+  if (!privacyHtml.includes("Privacy notice") || !privacyHtml.includes("Hetzner in Germany")) {
+    throw new Error("privacy page is missing the English notice");
+  }
+
   console.log("public map e2e passed");
 } finally {
   await browser?.close();

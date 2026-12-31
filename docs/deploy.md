@@ -235,6 +235,7 @@ Check the live routes after the frontend and backend are deployed:
 
 ```bash
 curl -fsSI https://todomaps.org/
+curl -fsSI https://todomaps.org/privacy
 curl -fsS https://todomaps.org/api/health
 curl -sS -o /dev/null -w "%{http_code}\n" https://todomaps.org/mcp
 ```

@@ -81,6 +81,11 @@
       </header>
       <main id="stage">
         <svg id="canvas" tabindex="0" aria-label="Mind map"></svg>
+        <div id="empty-state" hidden>
+          <p id="empty-copy">Keine Karte geöffnet.</p>
+          <button type="button" id="empty-new">Neue Karte</button>
+        </div>
+        <div id="node-menu" class="menu-panel" role="menu" hidden></div>
         <input id="node-editor" type="text" maxlength="200" autocomplete="off" spellcheck="false" />
         <div id="hint">Tab child · Enter sibling · Space done · F2 rename · Alt+arrows move · ? help</div>
         <div id="touch-bar">
@@ -94,6 +99,7 @@
           <a href="/help">Help</a>
           <a href="/impressum">Impressum</a>
           <a href="/datenschutz">Datenschutz</a>
+          <a href="/privacy">Privacy</a>
         </nav>
       </main>
       <div id="new-map" hidden>
@@ -219,7 +225,8 @@
             <div><dt>Alt+← / Alt+→</dt><dd>Outdent or indent. On the left side the directions reverse.</dd></div>
             <div><dt>Delete</dt><dd>Delete node</dd></div>
             <div><dt>Ctrl+Z / Ctrl+Y</dt><dd>Undo / redo</dd></div>
-            <div><dt>Ctrl+K</dt><dd>Search</dd></div>
+            <div><dt>Ctrl+F / Ctrl+K</dt><dd>Search</dd></div>
+            <div><dt>Right-click</dt><dd>Node menu</dd></div>
             <div><dt>Double-click / Details</dt><dd>Text, due date, priority, and note</dd></div>
             <div><dt>?</dt><dd>This help</dd></div>
             <div><dt>+ / −</dt><dd>Collapse or expand</dd></div>
