@@ -246,12 +246,6 @@ export function createEmptyMap(title = "New map", theme: ThemeId = "light"): Min
   };
 }
 
-export function syncTitleFromRoot(map: MindMap): void {
-  const title = map.root.text.trim() || "Untitled";
-  map.title = title;
-  map.root.text = map.root.text;
-}
-
 export function searchNodes(root: MapNode, query: string): MapNode[] {
   const needle = query.trim().toLowerCase();
   if (!needle) return [];

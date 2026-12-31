@@ -124,8 +124,10 @@ export async function saveRemoteMap(map: {
     body: JSON.stringify(map),
   });
   if (response.status === 409) {
-    const conflict = (await response.json()) as { message: string; server: RemoteMap };
-    const error = new Error(conflict.message) as Error & { server: RemoteMap };
+    const conflict = (await response.json()) as { message?: string; detail?: string; server: RemoteMap };
+    const error = new Error(conflict.detail ?? conflict.message ?? "This map changed on another device.") as Error & {
+      server: RemoteMap;
+    };
     error.server = conflict.server;
     throw error;
   }

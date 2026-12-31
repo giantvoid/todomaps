@@ -87,8 +87,7 @@ public class McpTools {
         child.put("children", new ArrayList<>());
         children.add(child);
         parent.put("done", false);
-        String title = String.valueOf(root.getOrDefault("text", current.title()));
-        return text(maps.replaceDocument(user, mapId, title, objectMapper.writeValueAsString(root)));
+        return text(maps.replaceDocument(user, mapId, current.title(), objectMapper.writeValueAsString(root)));
     }
 
     private CallToolResult setDone(UserAccount user, Map<String, Object> args) {

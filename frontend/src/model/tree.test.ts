@@ -14,6 +14,14 @@ import {
 } from "./tree";
 
 describe("todo/group rules", () => {
+  it("keeps the map title when the root text changes", () => {
+    const map = createEmptyMap("Akquise");
+    map.root.text = "Inbox";
+    addChild(map.root, "Call");
+    expect(map.title).toBe("Akquise");
+    expect(map.root.text).toBe("Inbox");
+  });
+
   it("treats a childless node as a todo and a parent as a group", () => {
     const map = createEmptyMap("Root");
     expect(isTodo(map.root)).toBe(true);
