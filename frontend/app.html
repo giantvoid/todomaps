@@ -35,12 +35,13 @@
         <button type="button" id="fit-view" title="Fit map">Fit</button>
         <button type="button" id="export-json" title="Export JSON">JSON</button>
         <button type="button" id="export-md" title="Export Markdown">MD</button>
-        <button type="button" id="import-file" title="Import JSON or Markdown">Import</button>
+        <button type="button" id="export-opml" title="Export OPML">OPML</button>
+        <button type="button" id="import-file" title="Import JSON, Markdown, OPML, FreeMind, or XMind">Import</button>
         <button type="button" id="publish-btn" title="Publish this map">Publish</button>
         <button type="button" id="account-btn" title="Account and sync">Account</button>
         <span id="sync-status" title="Sync status">Local</span>
         <button type="button" id="help-btn" title="Help">?</button>
-        <input id="file-input" type="file" accept=".json,.md,.markdown,.txt,application/json,text/markdown,text/plain" hidden />
+        <input id="file-input" type="file" accept=".json,.md,.markdown,.txt,.opml,.mm,.xmind,application/json,text/markdown,text/plain,text/xml,text/x-opml" hidden />
       </header>
       <main id="stage">
         <svg id="canvas" tabindex="0" aria-label="Mind map"></svg>

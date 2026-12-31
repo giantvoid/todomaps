@@ -18,12 +18,43 @@ public class MapService {
     private final EntitlementService entitlements;
     private final ObjectMapper objectMapper;
     private final TrashService trash;
+    private final MapExchange exchange;
 
-    public MapService(MapRepository maps, EntitlementService entitlements, ObjectMapper objectMapper, TrashService trash) {
+    public MapService(
+            MapRepository maps,
+            EntitlementService entitlements,
+            ObjectMapper objectMapper,
+            TrashService trash,
+            MapExchange exchange) {
         this.maps = maps;
         this.entitlements = entitlements;
         this.objectMapper = objectMapper;
         this.trash = trash;
+        this.exchange = exchange;
+    }
+
+    @Transactional(readOnly = true)
+    public java.util.Map<String, Object> exportOutline(UserAccount user, UUID id, String format) {
+        entitlements.require(user, Feature.MAPS);
+        return exchange.exportMap(get(user, id), format);
+    }
+
+    @Transactional
+    public MapDtos.MapResponse importOutline(UserAccount user, String format, String content, String encoding) {
+        entitlements.require(user, Feature.SYNC);
+        MapExchange.Imported imported = exchange.importMap(format, content, encoding);
+        Instant now = Instant.now();
+        MapDocument created = maps.save(new MapDocument(
+                UUID.randomUUID(),
+                user.getId(),
+                imported.title(),
+                "light",
+                false,
+                1,
+                writeRoot(imported.root()),
+                now,
+                now));
+        return toResponse(created);
     }
 
     @Transactional(readOnly = true)
