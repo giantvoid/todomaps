@@ -21,31 +21,62 @@
           <span id="public-status">Read-only</span>
           <button type="button" id="public-fit">Fit</button>
         </div>
-        <label class="sr-only" for="map-select">Map</label>
-        <select id="map-select" title="Switch map"></select>
-        <button type="button" id="map-add" title="New map">+</button>
-        <button type="button" id="map-rename" title="Rename map">Rename</button>
-        <button type="button" id="map-delete" title="Delete map">Delete</button>
-        <button type="button" id="undo-btn" title="Undo (Ctrl+Z)">Undo</button>
-        <button type="button" id="redo-btn" title="Redo (Ctrl+Y)">Redo</button>
-        <button type="button" id="trash-btn" title="Trash">Trash</button>
-        <span class="spacer"></span>
-        <label class="sr-only" for="theme-select">Theme</label>
-        <select id="theme-select" title="Theme"></select>
-        <button type="button" id="hide-done" title="Hide completed branches">Hide done</button>
-        <button type="button" id="due-today" title="Heute: overdue and due today">Today</button>
-        <button type="button" id="due-week" title="Diese Woche">Week</button>
-        <button type="button" id="details-btn" title="Due date, priority, and note">Details</button>
-        <button type="button" id="fit-view" title="Fit map">Fit</button>
-        <button type="button" id="export-json" title="Export JSON">JSON</button>
-        <button type="button" id="export-md" title="Export Markdown">MD</button>
-        <button type="button" id="export-opml" title="Export OPML">OPML</button>
-        <button type="button" id="import-file" title="Import JSON, Markdown, OPML, FreeMind, or XMind">Import</button>
-        <button type="button" id="publish-btn" title="Publish this map">Publish</button>
-        <button type="button" id="account-btn" title="Account and sync">Account</button>
-        <span id="sync-status" title="Sync status">Local</span>
-        <button type="button" id="install-btn" title="Install todomaps" hidden>Install</button>
-        <button type="button" id="help-btn" title="Help">?</button>
+        <div class="toolbar-left">
+          <label class="sr-only" for="map-select">Map</label>
+          <select id="map-select" title="Switch map"></select>
+          <button type="button" id="map-add" title="New map" aria-label="New map">+</button>
+          <div class="menu">
+            <button type="button" class="menu-btn" id="map-menu-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="map-menu" data-en="Map" data-de="Karte">Map</button>
+            <div class="menu-panel" id="map-menu" role="menu" hidden>
+              <button type="button" role="menuitem" id="map-rename" data-en="Rename" data-de="Umbenennen">Rename</button>
+              <button type="button" role="menuitem" id="map-delete" data-en="Delete" data-de="Löschen">Delete</button>
+              <button type="button" role="menuitem" id="trash-btn" data-en="Trash" data-de="Papierkorb">Trash</button>
+            </div>
+          </div>
+          <button type="button" class="icon-btn" id="undo-btn" title="Undo (Ctrl+Z)" aria-label="Undo">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4 2.5 7.5 6 11" /><path d="M3 7.5h6.2a3.3 3.3 0 1 1 0 6.6H7" /></svg>
+          </button>
+          <button type="button" class="icon-btn" id="redo-btn" title="Redo (Ctrl+Y)" aria-label="Redo">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 4 13.5 7.5 10 11" /><path d="M13 7.5H6.8a3.3 3.3 0 1 0 0 6.6H9" /></svg>
+          </button>
+        </div>
+        <div class="toolbar-center segmented" role="group" aria-label="Due" data-en-label="Due" data-de-label="Fällig">
+          <button type="button" id="due-today" title="Heute: overdue and due today" data-en="Today" data-de="Heute">Today</button>
+          <button type="button" id="due-week" title="Diese Woche" data-en="Week" data-de="Woche">Week</button>
+        </div>
+        <div class="toolbar-right">
+          <div class="menu">
+            <button type="button" class="menu-btn" id="view-menu-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="view-menu" data-en="View" data-de="Ansicht">View</button>
+            <div class="menu-panel" id="view-menu" role="menu" hidden>
+              <label class="menu-field"> <span data-en="Theme" data-de="Design">Theme</span>
+                <select id="theme-select" title="Theme"></select>
+              </label>
+              <button type="button" role="menuitem" id="hide-done" title="Hide completed branches" data-en="Hide done" data-de="Erledigte ausblenden">Hide done</button>
+              <button type="button" role="menuitem" id="details-btn" title="Due date, priority, and note" data-en="Details" data-de="Details">Details</button>
+              <button type="button" role="menuitem" id="fit-view" title="Fit map" data-en="Fit" data-de="Einpassen">Fit</button>
+            </div>
+          </div>
+          <div class="menu">
+            <button type="button" class="menu-btn" id="share-menu-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="share-menu" data-en="Share" data-de="Teilen &amp; Export">Share</button>
+            <div class="menu-panel menu-panel-end" id="share-menu" role="menu" hidden>
+              <button type="button" role="menuitem" id="publish-btn" title="Publish this map" data-en="Publish" data-de="Veröffentlichen">Publish</button>
+              <button type="button" role="menuitem" id="publish-copy-link" data-en="Copy link" data-de="Link kopieren">Copy link</button>
+              <button type="button" role="menuitem" id="export-json" title="Export JSON">JSON</button>
+              <button type="button" role="menuitem" id="export-md" title="Export Markdown" data-en="Markdown" data-de="Markdown">Markdown</button>
+              <button type="button" role="menuitem" id="export-opml" title="Export OPML">OPML</button>
+              <button type="button" role="menuitem" id="import-file" title="Import JSON, Markdown, OPML, FreeMind, or XMind" data-en="Import" data-de="Importieren">Import</button>
+            </div>
+          </div>
+          <div class="menu">
+            <button type="button" class="menu-btn" id="account-menu-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="account-menu" data-en="Account" data-de="Konto">Account</button>
+            <div class="menu-panel menu-panel-end" id="account-menu" role="menu" hidden>
+              <button type="button" role="menuitem" id="account-btn" title="Account and sync" data-en="Account" data-de="Konto">Account</button>
+              <button type="button" role="menuitem" id="install-btn" title="Install todomaps" data-en="Install app" data-de="App installieren" hidden>Install app</button>
+            </div>
+          </div>
+          <span id="sync-status" title="Sync status">Local</span>
+          <button type="button" id="help-btn" title="Help" aria-label="Help">?</button>
+        </div>
         <input id="file-input" type="file" accept=".json,.md,.markdown,.txt,.opml,.mm,.xmind,application/json,text/markdown,text/plain,text/xml,text/x-opml" hidden />
       </header>
       <main id="stage">
@@ -193,6 +224,8 @@
             <div><dt>?</dt><dd>This help</dd></div>
             <div><dt>+ / −</dt><dd>Collapse or expand</dd></div>
           </dl>
+          <p>Map, View, Share, and Account open menus. Today and Week are in the middle. Undo and redo are the arrow icons.</p>
+          <p lang="de">Karte, Ansicht, Teilen &amp; Export und Konto öffnen Menüs. Heute und Woche stehen in der Mitte.</p>
           <p>Drag a node onto another to reparent, or onto the gap between siblings to reorder. Drop a top-level branch on the other side of the root to switch sides. Drag the canvas to pan. Scroll to zoom.</p>
           <p lang="de">Alt+Pfeil verschiebt den Knoten. Ein Doppelklick öffnet die Knotendetails. Lange Texte werden umbrochen.</p>
           <p><a href="/help">Full help</a> · <a href="/impressum">Impressum</a> · <a href="/datenschutz">Datenschutz</a></p>

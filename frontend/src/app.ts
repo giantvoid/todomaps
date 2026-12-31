@@ -80,6 +80,7 @@ import {
 } from "./sync/api";
 import { applyTheme, THEMES, themeList } from "./themes/themes";
 import { bindInstall } from "./pwa";
+import { applyToolbarLanguage, bindToolbarMenus, uiLang } from "./ui/menus";
 
 interface Camera {
   panX: number;
@@ -188,6 +189,8 @@ export class App {
   }
 
   private bindUi(): void {
+    applyToolbarLanguage();
+    bindToolbarMenus();
     $("map-add").addEventListener("click", () => this.toggleNewMap(true));
     $("new-map-close").addEventListener("click", () => this.toggleNewMap(false));
     $("new-map").addEventListener("click", (event) => {
@@ -254,6 +257,10 @@ export class App {
     $("import-file").addEventListener("click", () => ($("file-input") as HTMLInputElement).click());
     $("file-input").addEventListener("change", (event) => void this.importFile(event));
     $("publish-btn").addEventListener("click", () => this.togglePublish(true));
+    $("publish-copy-link").addEventListener("click", () => {
+      if (this.map?.publishSlug) void this.copyPublishUrl();
+      else this.togglePublish(true);
+    });
     $("publish-close").addEventListener("click", () => this.togglePublish(false));
     $("publish").addEventListener("click", (event) => {
       if (event.target === $("publish")) this.togglePublish(false);
@@ -356,7 +363,9 @@ export class App {
     }
     if (this.map) select.value = this.map.id;
     ($("map-delete") as HTMLButtonElement).disabled = this.maps.length <= 1;
-    ($("hide-done") as HTMLButtonElement).textContent = this.map?.hideDone ? "Show done" : "Hide done";
+    const hideDone = $("hide-done") as HTMLButtonElement;
+    if (uiLang() === "de") hideDone.textContent = this.map?.hideDone ? "Erledigte zeigen" : "Erledigte ausblenden";
+    else hideDone.textContent = this.map?.hideDone ? "Show done" : "Hide done";
     if (this.map) ($("theme-select") as HTMLSelectElement).value = this.map.theme;
     ($("undo-btn") as HTMLButtonElement).disabled = !this.history.canUndo;
     ($("redo-btn") as HTMLButtonElement).disabled = !this.history.canRedo;
