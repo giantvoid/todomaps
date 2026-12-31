@@ -64,6 +64,12 @@ class MapApiTest {
                 .andReturn();
         MockHttpSession session = (MockHttpSession) login.getRequest().getSession();
 
+        mvc.perform(get("/api/me"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.loginMethods.magicLink").value(true))
+                .andExpect(jsonPath("$.loginMethods.google").value(false))
+                .andExpect(jsonPath("$.loginMethods.github").value(false));
+
         mvc.perform(get("/api/me").session(session))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.authenticated").value(true))
