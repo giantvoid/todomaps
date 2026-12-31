@@ -60,7 +60,7 @@ function waitForServer(url, timeoutMs) {
   });
 }
 
-const preview = spawn("npx", ["vite", "preview", "--host", "127.0.0.1", "--port", String(port), "--strictPort"], {
+const preview = spawn("npx", ["vite", "preview", "--host", "127.0.0.1", "--port", String(port), "--strictPort", "--bypass-lock"], {
   cwd: new URL("..", import.meta.url),
   stdio: "inherit",
   detached: true,

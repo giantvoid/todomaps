@@ -100,7 +100,7 @@ class MapApiTest {
         String dated = """
                 {"version":2,"title":"Inbox","theme":"dark","hideDone":false,
                 "root":{"id":"root","text":"Inbox","done":false,"collapsed":false,"children":[
-                  {"id":"a","text":"Task","done":false,"collapsed":false,"due":"2026-12-31","dueTime":"09:30","priority":"high","note":"Bring the contract","children":[]}
+                  {"id":"a","text":"Task","done":false,"collapsed":false,"due":"2026-12-31","dueTime":"09:30","priority":"high","note":"Bring the contract","side":"left","children":[]}
                 ]}}
                 """;
         mvc.perform(put("/api/maps/11111111-1111-1111-1111-111111111111").session(session).with(csrf())
@@ -110,7 +110,8 @@ class MapApiTest {
                 .andExpect(jsonPath("$.root.children[0].due").value("2026-12-31"))
                 .andExpect(jsonPath("$.root.children[0].dueTime").value("09:30"))
                 .andExpect(jsonPath("$.root.children[0].priority").value("high"))
-                .andExpect(jsonPath("$.root.children[0].note").value("Bring the contract"));
+                .andExpect(jsonPath("$.root.children[0].note").value("Bring the contract"))
+                .andExpect(jsonPath("$.root.children[0].side").value("left"));
 
         String cleared = """
                 {"version":3,"title":"Inbox","theme":"dark","hideDone":false,

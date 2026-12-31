@@ -123,6 +123,7 @@ public class McpTools {
                         "move_node",
                         "Move a node and its subtree under parentId. position is the zero-based index among that parent's children "
                                 + "after the node has been removed from its old place. Omit position to append. "
+                                + "side is left or right and applies only when the new parent is the root. "
                                 + "The root cannot be moved, and a node cannot move under itself or its descendants. "
                                 + "Bumps the map version. Returns the updated map. "
                                 + "Example: {\"mapId\":\"11111111-1111-1111-1111-111111111111\",\"nodeId\":\"task-2\",\"parentId\":\"root\",\"position\":0}.",
@@ -131,7 +132,8 @@ public class McpTools {
                                         "mapId", prop("string", "Map id."),
                                         "nodeId", prop("string", "Id of the node to move."),
                                         "parentId", prop("string", "Id of the new parent node."),
-                                        "position", prop("integer", "Optional zero-based index in the new parent's children. Omit to append.")),
+                                        "position", prop("integer", "Optional zero-based index in the new parent's children. Omit to append."),
+                                        "side", prop("string", "Optional left or right side when the new parent is the root.")),
                                 List.of("mapId", "nodeId", "parentId")),
                         this::moveNode),
                 spec(
@@ -448,6 +450,17 @@ public class McpTools {
         newChildren.add(position, node);
         newParent.put("done", false);
         newParent.put("collapsed", false);
+        if (parentId.equals(String.valueOf(root.get("id")))) {
+            String side = optionalText(args, "side");
+            if (side != null) {
+                if (!side.equals("left") && !side.equals("right")) {
+                    throw new ToolArgumentException("side must be left or right.");
+                }
+                node.put("side", side);
+            }
+        } else {
+            node.remove("side");
+        }
         return save(user, current, root);
     }
 

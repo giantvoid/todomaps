@@ -12,10 +12,15 @@ import {
   findNode,
   findParent,
   flattenVisible,
+  indentNode,
+  isDescendant,
   isGroup,
   moveNode,
+  outdentNode,
   renameNode,
+  reorderSibling,
   searchNodes,
+  setRootSide,
   toggleCollapsed,
   toggleDone,
   type DropPlace,
@@ -31,7 +36,7 @@ import {
   type DueRange,
 } from "./model/due";
 import { isThemeId, type MapNode, type MindMap, type Priority, type ThemeId } from "./model/types";
-import { layoutMap, type LayoutResult } from "./layout/layout";
+import { assignMissingRootSides, layoutMap, type LayoutResult } from "./layout/layout";
 import { freemindToMap } from "./io/freemind";
 import { jsonToMap, mapToJson } from "./io/jsonfmt";
 import { mapToMarkdown, markdownToMap } from "./io/markdown";
@@ -107,6 +112,7 @@ export class App {
   private layout: LayoutResult | null = null;
   private selectedId: string | null = null;
   private dropId: string | null = null;
+  private dropPlaceHint: DropPlace | null = null;
   private camera: Camera = { panX: 0, panY: 0, zoom: 1 };
   private saveTimer = 0;
   private editing = false;
@@ -214,13 +220,32 @@ export class App {
     $("due").addEventListener("click", (event) => {
       if (event.target === $("due")) this.toggleDue(null);
     });
-    $("details-btn").addEventListener("click", () => this.toggleDetails($("details").hidden !== false));
+    $("details-btn").addEventListener("click", () => {
+      if ($("details").hidden) {
+        if (this.selectedId) this.openDetailsFor(this.selectedId);
+      } else {
+        this.toggleDetails(false);
+      }
+    });
     $("details-close").addEventListener("click", () => this.toggleDetails(false));
     $("detail-due").addEventListener("change", () => this.commitDetails());
     $("detail-time").addEventListener("change", () => this.commitDetails());
     $("detail-priority").addEventListener("change", () => this.commitDetails());
     $("detail-note").addEventListener("focus", () => this.snapshot());
     $("detail-note").addEventListener("input", () => this.commitNote());
+    $("detail-text").addEventListener("focus", () => this.snapshot());
+    $("detail-text").addEventListener("input", () => this.commitDetailText());
+    $("detail-text").addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        this.commitDetailText();
+        this.toggleDetails(false);
+      } else if (event.key === "Escape") {
+        event.preventDefault();
+        this.toggleDetails(false);
+      }
+      event.stopPropagation();
+    });
     $("detail-clear-due").addEventListener("click", () => this.clearDue());
     $("fit-view").addEventListener("click", () => this.fit());
     $("export-json").addEventListener("click", () => this.exportJson());
@@ -374,6 +399,9 @@ export class App {
     if (!this.map) return;
     const theme = this.currentTheme();
     applyTheme(theme);
+    if (assignMissingRootSides(this.map.root, (node) => measureNode(node, theme))) {
+      this.scheduleSave();
+    }
     this.layout = layoutMap(this.map.root, {
       hideDone: this.map.hideDone,
       measure: (node) => measureNode(node, theme),
@@ -388,6 +416,7 @@ export class App {
     this.view.render(this.map, this.layout, theme, {
       selectedId: this.selectedId,
       dropId: this.dropId,
+      dropPlace: this.dropPlaceHint,
       panX: this.camera.panX,
       panY: this.camera.panY,
       zoom: this.camera.zoom,
@@ -459,12 +488,14 @@ export class App {
           return;
         }
       }
-      if (target instanceof Element && target.classList.contains("twisty") && this.map) {
+      if (
+        target instanceof Element &&
+        (target.classList.contains("twisty") || target.classList.contains("twisty-hit")) &&
+        this.map
+      ) {
         const node = findNode(this.map.root, id);
         if (node) {
-          this.snapshot();
-          toggleCollapsed(node);
-          this.touch();
+          this.toggleGroup(node);
           return;
         }
       }
@@ -496,7 +527,10 @@ export class App {
     if (this.drag.moved) {
       const over = document.elementFromPoint(event.clientX, event.clientY);
       const id = this.nodeFromEvent(over);
-      this.dropId = id && id !== this.drag.id ? id : null;
+      const blocked =
+        Boolean(id && this.map && (id === this.drag.id || isDescendant(this.map.root, this.drag.id, id)));
+      this.dropId = id && !blocked ? id : null;
+      this.dropPlaceHint = this.dropId ? this.dropPlace(event.clientX, event.clientY, this.dropId) : null;
       this.render();
     }
   }
@@ -504,23 +538,19 @@ export class App {
   private onPointerUp(event: PointerEvent): void {
     $("canvas").classList.remove("panning");
     if (!this.drag) return;
-    if (this.drag.kind === "node" && this.drag.moved && this.map && this.dropId) {
-      const place = this.dropPlace(event.clientY, this.dropId);
-      this.snapshot();
-      const moved = moveNode(this.map.root, this.drag.id, this.dropId, place);
-      if (!moved) this.history.discard();
-      else this.selectedId = this.drag.id;
-      this.touch();
+    if (this.drag.kind === "node" && this.drag.moved && this.map) {
+      this.finishDrop(event.clientX, event.clientY, this.drag.id);
     }
     const tapped = this.drag?.kind === "node" && !this.drag.moved ? this.drag.id : null;
     this.drag = null;
     this.dropId = null;
+    this.dropPlaceHint = null;
     this.render();
-    if (tapped && event.pointerType !== "mouse") {
+    if (tapped) {
       const now = Date.now();
       if (this.lastTap && this.lastTap.id === tapped && now - this.lastTap.at < 400) {
         this.lastTap = null;
-        this.beginEdit(tapped);
+        this.openDetailsFor(tapped);
       } else {
         this.lastTap = { id: tapped, at: now };
       }
@@ -554,7 +584,7 @@ export class App {
   }
 
   private editSelection(): void {
-    if (this.selectedId) this.beginEdit(this.selectedId);
+    if (this.selectedId) this.openDetailsFor(this.selectedId);
   }
 
   private toggleSelectionDone(): void {
@@ -566,16 +596,78 @@ export class App {
     this.touch();
   }
 
-  private dropPlace(clientY: number, targetId: string): DropPlace {
+  private dropPlace(clientX: number, clientY: number, targetId: string): DropPlace {
     const box = this.layout?.nodes.get(targetId);
     if (!box || !this.map) return "child";
     if (targetId === this.map.root.id) return "child";
-    const world = this.view.clientToWorld(0, clientY, this.camera.panX, this.camera.panY, this.camera.zoom);
+    const world = this.view.clientToWorld(clientX, clientY, this.camera.panX, this.camera.panY, this.camera.zoom);
     const top = box.y - box.height / 2;
     const bottom = box.y + box.height / 2;
     if (world.y < top + box.height * 0.28) return "before";
     if (world.y > bottom - box.height * 0.28) return "after";
     return "child";
+  }
+
+  private finishDrop(clientX: number, clientY: number, nodeId: string): void {
+    if (!this.map) return;
+    const parent = findParent(this.map.root, nodeId);
+    const world = this.view.clientToWorld(clientX, clientY, this.camera.panX, this.camera.panY, this.camera.zoom);
+    if (this.dropId) {
+      const place = this.dropPlace(clientX, clientY, this.dropId);
+      if (this.dropId === this.map.root.id && parent?.id === this.map.root.id) {
+        const side = world.x < 0 ? "left" : "right";
+        this.snapshot();
+        const moved = setRootSide(this.map.root, nodeId, side);
+        if (!moved) this.history.discard();
+        else this.selectedId = nodeId;
+        this.touch();
+        return;
+      }
+      this.snapshot();
+      const moved = moveNode(this.map.root, nodeId, this.dropId, place);
+      if (!moved) this.history.discard();
+      else this.selectedId = nodeId;
+      this.touch();
+      return;
+    }
+    if (parent?.id === this.map.root.id) {
+      const side = world.x < 0 ? "left" : "right";
+      this.snapshot();
+      const moved = setRootSide(this.map.root, nodeId, side);
+      if (!moved) this.history.discard();
+      else this.selectedId = nodeId;
+      this.touch();
+    }
+  }
+
+  private toggleGroup(node: MapNode): void {
+    const before = this.layout?.nodes.get(node.id);
+    const screen = before
+      ? {
+          x: this.camera.panX + before.x * this.camera.zoom,
+          y: this.camera.panY + before.y * this.camera.zoom,
+        }
+      : null;
+    this.snapshot();
+    toggleCollapsed(node);
+    this.touch();
+    if (!screen) return;
+    const after = this.layout?.nodes.get(node.id);
+    if (!after) return;
+    this.camera.panX = screen.x - after.x * this.camera.zoom;
+    this.camera.panY = screen.y - after.y * this.camera.zoom;
+    this.view.setTransform(this.camera.panX, this.camera.panY, this.camera.zoom);
+    this.refreshVisible();
+  }
+
+  private openDetailsFor(id: string): void {
+    this.selectedId = id;
+    this.toggleDetails(true);
+    const node = this.map ? findNode(this.map.root, id) : null;
+    const input = $("detail-text") as HTMLInputElement;
+    if (node) input.value = node.text;
+    input.focus();
+    input.select();
   }
 
   private onWheel(event: WheelEvent): void {
@@ -603,7 +695,7 @@ export class App {
       return;
     }
     const id = this.nodeFromEvent(event.target);
-    if (id) this.beginEdit(id);
+    if (id) this.openDetailsFor(id);
   }
 
   private onTouchStart(event: TouchEvent): void {
@@ -733,11 +825,15 @@ export class App {
     if (event.key === "+" || event.key === "=" || event.key === "-" || event.key === "_") {
       if (isGroup(node)) {
         event.preventDefault();
-        this.snapshot();
-        if ((event.key === "-" || event.key === "_") && !node.collapsed) toggleCollapsed(node);
-        if ((event.key === "+" || event.key === "=") && node.collapsed) toggleCollapsed(node);
-        this.touch();
+        const collapse = (event.key === "-" || event.key === "_") && !node.collapsed;
+        const expand = (event.key === "+" || event.key === "=") && node.collapsed;
+        if (collapse || expand) this.toggleGroup(node);
       }
+      return;
+    }
+    if (event.altKey && event.key.startsWith("Arrow")) {
+      event.preventDefault();
+      this.moveSelection(event.key);
       return;
     }
     if (event.key.startsWith("Arrow")) {
@@ -749,6 +845,22 @@ export class App {
       event.preventDefault();
       this.beginEdit(node.id, false, event.key);
     }
+  }
+
+  private moveSelection(key: string): void {
+    if (!this.map || !this.selectedId) return;
+    const side = this.layout?.nodes.get(this.selectedId)?.side ?? "right";
+    this.snapshot();
+    let moved = false;
+    if (key === "ArrowUp") moved = reorderSibling(this.map.root, this.selectedId, -1);
+    else if (key === "ArrowDown") moved = reorderSibling(this.map.root, this.selectedId, 1);
+    else if (key === "ArrowRight") {
+      moved = side === "left" ? outdentNode(this.map.root, this.selectedId) : indentNode(this.map.root, this.selectedId);
+    } else if (key === "ArrowLeft") {
+      moved = side === "left" ? indentNode(this.map.root, this.selectedId) : outdentNode(this.map.root, this.selectedId);
+    }
+    if (!moved) this.history.discard();
+    else this.touch();
   }
 
   private navigate(key: string): void {
@@ -1476,6 +1588,7 @@ export class App {
   }
 
   private toggleDetails(open: boolean): void {
+    if (!open) this.commitDetailText();
     $("details").hidden = !open;
     if (open) {
       this.syncDetails();
@@ -1511,10 +1624,20 @@ export class App {
     }
     const node = findNode(this.map.root, this.selectedId);
     if (!node) return;
+    ($("detail-text") as HTMLInputElement).value = node.text;
     ($("detail-due") as HTMLInputElement).value = node.due ?? "";
     ($("detail-time") as HTMLInputElement).value = node.dueTime ?? "";
     ($("detail-priority") as HTMLSelectElement).value = node.priority ?? "none";
     ($("detail-note") as HTMLTextAreaElement).value = node.note ?? "";
+  }
+
+  private commitDetailText(): void {
+    const node = this.selectedNode();
+    if (!node) return;
+    const next = ($("detail-text") as HTMLInputElement).value.trim();
+    if (!next || next === node.text) return;
+    renameNode(node, next);
+    this.touch();
   }
 
   private selectedNode() {

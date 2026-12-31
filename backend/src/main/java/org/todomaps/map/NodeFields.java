@@ -65,6 +65,14 @@ public final class NodeFields {
         } else {
             node.put("note", note);
         }
+        String side = text(node.get("side"));
+        if (side == null) {
+            node.remove("side");
+        } else if (!side.equals("left") && !side.equals("right")) {
+            throw new InvalidMapException("side must be left or right");
+        } else {
+            node.put("side", side);
+        }
         Object children = node.get("children");
         if (children instanceof List<?> list) {
             for (Object child : list) {

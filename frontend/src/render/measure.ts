@@ -4,7 +4,7 @@ import type { MapNode } from "../model/types";
 import type { Size } from "../layout/layout";
 import type { ThemeDefinition } from "../themes/themes";
 
-const MAX_TEXT = 220;
+export const MAX_TEXT_WIDTH = 320;
 const MIN_WIDTH = 72;
 const cache = new Map<string, Size>();
 
@@ -17,6 +17,56 @@ function context(): CanvasRenderingContext2D {
   return ctx;
 }
 
+export function wrapText(text: string, maxWidth: number, widthOf: (value: string) => number): string[] {
+  const source = text || " ";
+  if (widthOf(source) <= maxWidth) return [source];
+  const lines: string[] = [];
+  let current = "";
+
+  const pushChunk = (chunk: string) => {
+    if (!chunk) return;
+    if (widthOf(chunk) <= maxWidth) {
+      const next = current ? `${current}${chunk}` : chunk.trimStart();
+      if (current && widthOf(`${current}${chunk}`) > maxWidth) {
+        lines.push(current.trimEnd());
+        current = chunk.trimStart();
+      } else {
+        current = next;
+      }
+      return;
+    }
+    if (current) {
+      lines.push(current.trimEnd());
+      current = "";
+    }
+    let piece = "";
+    for (const char of chunk) {
+      const next = piece + char;
+      if (piece && widthOf(next) > maxWidth) {
+        lines.push(piece);
+        piece = char;
+      } else {
+        piece = next;
+      }
+    }
+    current = piece;
+  };
+
+  for (const part of source.split(/(\s+)/)) pushChunk(part);
+  if (current.trim()) lines.push(current.trimEnd());
+  return lines.length > 0 ? lines : [" "];
+}
+
+function lineHeight(mono: boolean): number {
+  return mono ? 16 : 18;
+}
+
+function boxHeight(mono: boolean, lines: number): number {
+  const base = mono ? 28 : 32;
+  const extra = lines > 1 ? 6 : 0;
+  return base + Math.max(0, lines - 1) * lineHeight(mono) + extra;
+}
+
 export function measureNode(node: MapNode, theme: ThemeDefinition): Size {
   const progress = progressLabel(node);
   const key = `${theme.id}|${node.text}|${node.children.length}|${progress ?? ""}|${nodeChrome(node)}`;
@@ -25,19 +75,22 @@ export function measureNode(node: MapNode, theme: ThemeDefinition): Size {
   const ctx = context();
   const fontSize = theme.mono ? 13 : 14;
   ctx.font = `${theme.mono ? 500 : 550} ${fontSize}px ${theme.fontFamily}`;
-  const text = node.text || " ";
-  const metrics = ctx.measureText(text);
+  const widthOf = (value: string) => ctx.measureText(value).width;
+  const lines = wrapText(node.text || " ", MAX_TEXT_WIDTH, widthOf);
+  const textWidth = Math.max(...lines.map((line) => widthOf(line)));
   const groupChrome = node.children.length > 0 ? 28 : 0;
   const todoChrome = isTodo(node) ? 28 : 0;
-  const progressChrome = progress ? ctx.measureText(progress).width + 16 : 0;
+  const progressChrome = progress ? widthOf(progress) + 16 : 0;
   const badge = dueBadge(node);
   ctx.font = `650 11px ${theme.fontFamily}`;
   const badgeChrome = badge ? ctx.measureText(badge).width + 10 : 0;
   const markChrome = (node.priority ? 14 : 0) + (node.note ? 12 : 0);
   const extra = groupChrome + todoChrome + progressChrome + badgeChrome + markChrome + 20;
-  const width = Math.min(MAX_TEXT + extra, Math.max(MIN_WIDTH, Math.ceil(metrics.width) + extra));
-  const height = theme.mono ? 28 : 32;
-  const size = { width, height };
+  const size: Size = {
+    width: Math.max(MIN_WIDTH, Math.ceil(textWidth) + extra),
+    height: boxHeight(theme.mono, lines.length),
+    lines,
+  };
   if (cache.size > 4000) cache.clear();
   cache.set(key, size);
   return size;
@@ -45,6 +98,12 @@ export function measureNode(node: MapNode, theme: ThemeDefinition): Size {
 
 export function estimateMeasure(node: MapNode): Size {
   const extra = (isTodo(node) ? 44 : 28) + (dueBadge(node) ? 52 : 0) + (node.priority ? 12 : 0) + (node.note ? 10 : 0);
-  const width = Math.min(320, Math.max(72, node.text.length * 8 + extra));
-  return { width, height: 32 };
+  const widthOf = (value: string) => value.length * 8;
+  const lines = wrapText(node.text || " ", MAX_TEXT_WIDTH, widthOf);
+  const textWidth = Math.max(...lines.map((line) => widthOf(line)));
+  return {
+    width: Math.max(MIN_WIDTH, textWidth + extra),
+    height: boxHeight(false, lines.length),
+    lines,
+  };
 }

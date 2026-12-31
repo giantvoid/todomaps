@@ -24,6 +24,7 @@ function reviveNode(raw: unknown): MapNode {
     children,
   });
   applyNodeMeta(node, obj);
+  if (obj.side === "left" || obj.side === "right") node.side = obj.side;
   return node;
 }
 

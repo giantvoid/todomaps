@@ -2,6 +2,7 @@ import { dueBadge, dueStatus, localDate } from "../model/due";
 import { isDone, isTodo, progressLabel } from "../model/tree";
 import type { MapNode, MindMap } from "../model/types";
 import type { LayoutResult } from "../layout/layout";
+import type { DropPlace } from "../model/tree";
 import { edgePath } from "./edges";
 import type { ThemeDefinition } from "../themes/themes";
 
@@ -20,10 +21,15 @@ function markWidth(text: string, theme: ThemeDefinition): number {
 export interface ViewState {
   selectedId: string | null;
   dropId: string | null;
+  dropPlace?: DropPlace | null | undefined;
   panX: number;
   panY: number;
   zoom: number;
   visibleIds?: Set<string> | undefined;
+}
+
+function uiLang(): "de" | "en" {
+  return navigator.language.toLowerCase().startsWith("de") ? "de" : "en";
 }
 
 function el<K extends keyof SVGElementTagNameMap>(
@@ -154,14 +160,23 @@ export class MapView {
         anchor = "start";
       }
 
+      const lines = box.lines.length > 0 ? box.lines : [node.text || " "];
+      const leading = theme.mono ? 16 : 18;
       const label = el("text", {
         class: "label",
         x: String(textX),
-        y: "1",
+        y: String(1 - ((lines.length - 1) * leading) / 2),
         "text-anchor": anchor,
         "dominant-baseline": "middle",
       });
-      label.textContent = node.text || " ";
+      lines.forEach((line, index) => {
+        const tspan = el("tspan", {
+          x: String(textX),
+          dy: index === 0 ? "0" : String(leading),
+        });
+        tspan.textContent = line;
+        label.append(tspan);
+      });
       group.append(label);
 
       this.nodeLayer.append(group);
@@ -218,6 +233,19 @@ export class MapView {
         place(mark, "·");
       }
 
+      if (view.dropId === node.id && (view.dropPlace === "before" || view.dropPlace === "after")) {
+        const y = view.dropPlace === "before" ? -box.height / 2 - 5 : box.height / 2 + 5;
+        group.append(
+          el("line", {
+            class: "drop-line",
+            x1: String(-box.width / 2),
+            x2: String(box.width / 2),
+            y1: String(y),
+            y2: String(y),
+          }),
+        );
+      }
+
       if (node.children.length > 0) {
         const twisty = el("text", {
           class: "twisty",
@@ -228,6 +256,23 @@ export class MapView {
         });
         twisty.textContent = node.collapsed ? "+" : "−";
         group.append(twisty);
+        const lang = uiLang();
+        const hit = el("rect", {
+          class: "twisty-hit",
+          x: String(-box.width / 2 - 2),
+          y: "-14",
+          width: "28",
+          height: "28",
+          role: "button",
+          "aria-label": node.collapsed
+            ? lang === "de"
+              ? "Zweig ausklappen"
+              : "Expand branch"
+            : lang === "de"
+              ? "Zweig einklappen"
+              : "Collapse branch",
+        });
+        group.append(hit);
       }
 
       if (!node.collapsed) {

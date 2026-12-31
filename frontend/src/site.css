@@ -21,7 +21,7 @@ html, body {
   line-height: 1.5;
 }
 
-a { color: var(--accent); }
+a { color: #0b57d0; }
 
 .site-header, .site-footer, main {
   width: min(880px, calc(100% - 32px));
