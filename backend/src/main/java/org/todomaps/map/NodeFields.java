@@ -1,7 +1,10 @@
 package org.todomaps.map;
 
 import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.time.format.ResolverStyle;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
@@ -13,7 +16,11 @@ public final class NodeFields {
     public static final int NOTE_LIMIT = 2000;
 
     private static final Pattern DATE = Pattern.compile("\\d{4}-\\d{2}-\\d{2}");
-    private static final Pattern TIME = Pattern.compile("([01]\\d|2[0-3]):[0-5]\\d");
+    private static final Pattern TIME = Pattern.compile("\\d{2}:\\d{2}");
+    private static final DateTimeFormatter DATE_FORMAT =
+            DateTimeFormatter.ofPattern("uuuu-MM-dd").withResolverStyle(ResolverStyle.STRICT);
+    private static final DateTimeFormatter TIME_FORMAT =
+            DateTimeFormatter.ofPattern("HH:mm").withResolverStyle(ResolverStyle.STRICT);
 
     private NodeFields() {}
 
@@ -34,20 +41,20 @@ public final class NodeFields {
     @SuppressWarnings("unchecked")
     public static void sanitize(Map<String, Object> node) {
         String due = text(node.get("due"));
+        String dueTime = text(node.get("dueTime"));
         if (due == null) {
+            if (dueTime != null) {
+                throw new InvalidMapException("dueTime requires a due date");
+            }
             node.remove("due");
             node.remove("dueTime");
         } else {
             node.put("due", requireDate(due));
-            String dueTime = text(node.get("dueTime"));
             if (dueTime == null) {
                 node.remove("dueTime");
             } else {
                 node.put("dueTime", requireTime(dueTime));
             }
-        }
-        if (node.containsKey("dueTime") && !node.containsKey("due")) {
-            throw new InvalidMapException("dueTime requires due");
         }
         String priority = text(node.get("priority"));
         if (priority == null || "none".equals(priority)) {
@@ -88,9 +95,9 @@ public final class NodeFields {
             throw new InvalidMapException("due must be YYYY-MM-DD");
         }
         try {
-            return LocalDate.parse(value).toString();
+            return LocalDate.parse(value, DATE_FORMAT).toString();
         } catch (DateTimeParseException ex) {
-            throw new InvalidMapException("due must be a real calendar date");
+            throw new InvalidMapException(value + " is not a valid date");
         }
     }
 
@@ -98,7 +105,11 @@ public final class NodeFields {
         if (!TIME.matcher(value).matches()) {
             throw new InvalidMapException("dueTime must be HH:MM");
         }
-        return value;
+        try {
+            return LocalTime.parse(value, TIME_FORMAT).toString();
+        } catch (DateTimeParseException ex) {
+            throw new InvalidMapException(value + " is not a valid time");
+        }
     }
 
     private static String text(Object value) {

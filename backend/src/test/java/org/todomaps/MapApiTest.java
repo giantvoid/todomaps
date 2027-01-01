@@ -135,6 +135,36 @@ class MapApiTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail").value("due must be YYYY-MM-DD"));
 
+        String impossible = """
+                {"version":4,"title":"Inbox","theme":"dark","hideDone":false,
+                "root":{"id":"root","text":"Inbox","done":false,"collapsed":false,"due":"2027-02-30","children":[]}}
+                """;
+        mvc.perform(put("/api/maps/11111111-1111-1111-1111-111111111111").cookie(session).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(impossible))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("2027-02-30 is not a valid date"));
+
+        String badTime = """
+                {"version":4,"title":"Inbox","theme":"dark","hideDone":false,
+                "root":{"id":"root","text":"Inbox","done":false,"collapsed":false,"due":"2026-12-31","dueTime":"25:00","children":[]}}
+                """;
+        mvc.perform(put("/api/maps/11111111-1111-1111-1111-111111111111").cookie(session).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(badTime))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("25:00 is not a valid time"));
+
+        String timeWithoutDate = """
+                {"version":4,"title":"Inbox","theme":"dark","hideDone":false,
+                "root":{"id":"root","text":"Inbox","done":false,"collapsed":false,"due":"","dueTime":"10:00","children":[]}}
+                """;
+        mvc.perform(put("/api/maps/11111111-1111-1111-1111-111111111111").cookie(session).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(timeWithoutDate))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("dueTime requires a due date"));
+
         mvc.perform(put("/api/maps/11111111-1111-1111-1111-111111111111").cookie(session).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(update))
