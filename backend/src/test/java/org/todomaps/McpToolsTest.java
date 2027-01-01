@@ -254,6 +254,13 @@ class McpToolsTest {
         assertEquals("09:30", dated.get("root").get("children").get(0).get("dueTime").asString());
         assertTrue(dated.get("version").asInt() > withChild.get("version").asInt());
         assertError(owner, "set_due_date", Map.of("mapId", mapId, "nodeId", callId, "due", "31-12-2026"), "YYYY-MM-DD");
+        assertError(owner, "set_due_date", Map.of("mapId", mapId, "nodeId", callId, "due", "2027-02-30"), "2027-02-30 is not a valid date");
+        assertError(owner, "set_due_date", Map.of(
+                "mapId", mapId, "nodeId", callId, "due", "2026-12-31", "dueTime", "25:00"), "25:00 is not a valid time");
+        assertError(owner, "set_due_date", Map.of(
+                "mapId", mapId, "nodeId", callId, "due", "2026-12-31", "dueTime", "9:30"), "dueTime must be HH:MM");
+        assertError(owner, "set_due_date", Map.of(
+                "mapId", mapId, "nodeId", callId, "due", "", "dueTime", "10:00"), "dueTime requires a due date");
         assertError(owner, "set_due_date", Map.of("mapId", mapId, "nodeId", "missing", "due", "2026-12-31"), "Node not found");
         assertError(other, "set_due_date", Map.of("mapId", mapId, "nodeId", callId, "due", "2026-12-31"), "Map not found");
 

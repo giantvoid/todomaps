@@ -527,13 +527,16 @@ public class McpTools {
         Map<String, Object> root = tree(current);
         Map<String, Object> node = requireNode(root, nodeId(args, "nodeId"));
         String due = rawText(args, "due");
+        String dueTime = args.containsKey("dueTime") ? rawText(args, "dueTime") : null;
         if (due == null) {
+            if (dueTime != null) {
+                throw new ToolArgumentException("dueTime requires a due date");
+            }
             node.remove("due");
             node.remove("dueTime");
         } else {
             node.put("due", dateArg(due, "due"));
             if (args.containsKey("dueTime")) {
-                String dueTime = rawText(args, "dueTime");
                 if (dueTime == null) {
                     node.remove("dueTime");
                 } else {
@@ -775,6 +778,9 @@ public class McpTools {
         try {
             return org.todomaps.map.NodeFields.requireDate(value);
         } catch (org.todomaps.map.InvalidMapException ex) {
+            if (ex.getMessage() != null && ex.getMessage().endsWith("is not a valid date")) {
+                throw new ToolArgumentException(ex.getMessage());
+            }
             throw new ToolArgumentException(name + " must be YYYY-MM-DD.");
         }
     }
@@ -783,6 +789,9 @@ public class McpTools {
         try {
             return org.todomaps.map.NodeFields.requireTime(value);
         } catch (org.todomaps.map.InvalidMapException ex) {
+            if (ex.getMessage() != null && ex.getMessage().endsWith("is not a valid time")) {
+                throw new ToolArgumentException(ex.getMessage());
+            }
             throw new ToolArgumentException("dueTime must be HH:MM.");
         }
     }
