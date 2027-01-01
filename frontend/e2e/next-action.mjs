@@ -49,6 +49,7 @@ try {
   await page.keyboard.press("n");
   await page.waitForSelector("#canvas .node.next", { timeout: 3000 });
 
+  await page.click("#view-menu-btn");
   await page.click("#next-view");
   await page.waitForSelector("#next-actions:not([hidden])", { timeout: 3000 });
   const title = await page.locator("#next-title").textContent();

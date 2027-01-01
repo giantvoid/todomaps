@@ -21,23 +21,50 @@ export interface DueHit {
   status: DueStatus | "later";
 }
 
-export function localDate(now = new Date()): string {
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const day = String(now.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
+let cachedTimeZone: string | null = null;
+const dateFormatters = new Map<string, Intl.DateTimeFormat>();
+
+export function userTimeZone(): string {
+  if (cachedTimeZone) return cachedTimeZone;
+  try {
+    cachedTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/Berlin";
+  } catch {
+    cachedTimeZone = "Europe/Berlin";
+  }
+  return cachedTimeZone;
+}
+
+function dateFormatter(timeZone: string): Intl.DateTimeFormat {
+  const cached = dateFormatters.get(timeZone);
+  if (cached) return cached;
+  const formatter = new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  });
+  dateFormatters.set(timeZone, formatter);
+  return formatter;
+}
+
+export function localDate(now = new Date(), timeZone = userTimeZone()): string {
+  const parts = dateFormatter(timeZone).formatToParts(now);
+  const value = (type: string) => parts.find((part) => part.type === type)?.value ?? "";
+  return `${value("year")}-${value("month")}-${value("day")}`;
 }
 
 export function addDays(isoDate: string, days: number): string {
   const [year, month, day] = isoDate.split("-").map(Number);
-  const date = new Date(year ?? 1970, (month ?? 1) - 1, (day ?? 1) + days);
-  return localDate(date);
+  const date = new Date(Date.UTC(year ?? 1970, (month ?? 1) - 1, (day ?? 1) + days));
+  const yyyy = String(date.getUTCFullYear()).padStart(4, "0");
+  const mm = String(date.getUTCMonth() + 1).padStart(2, "0");
+  const dd = String(date.getUTCDate()).padStart(2, "0");
+  return `${yyyy}-${mm}-${dd}`;
 }
 
 export function weekEnd(isoDate: string): string {
   const [year, month, day] = isoDate.split("-").map(Number);
-  const date = new Date(year ?? 1970, (month ?? 1) - 1, day ?? 1);
-  const weekday = date.getDay();
+  const weekday = new Date(Date.UTC(year ?? 1970, (month ?? 1) - 1, day ?? 1)).getUTCDay();
   const toSunday = weekday === 0 ? 0 : 7 - weekday;
   return addDays(isoDate, toSunday);
 }

@@ -35,6 +35,7 @@ export interface LayoutResult {
 export interface LayoutOptions {
   hideDone: boolean;
   measure: (node: MapNode) => Size;
+  expanded?: ReadonlySet<string>;
   hGap?: number;
   vGap?: number;
 }
@@ -54,10 +55,11 @@ function buildSubtree(
   hideDone: boolean,
   measure: (node: MapNode) => Size,
   vGap: number,
+  expanded?: ReadonlySet<string>,
 ): Subtree {
   const size = measure(node);
-  const kids = visibleChildren(node, hideDone).map((child) =>
-    buildSubtree(child, hideDone, measure, vGap),
+  const kids = visibleChildren(node, hideDone, expanded).map((child) =>
+    buildSubtree(child, hideDone, measure, vGap, expanded),
   );
   const childrenHeight =
     kids.length === 0
@@ -197,7 +199,7 @@ function placeSubtree(
 export function layoutMap(root: MapNode, options: LayoutOptions): LayoutResult {
   const hGap = options.hGap ?? DEFAULT_H_GAP;
   const vGap = options.vGap ?? DEFAULT_V_GAP;
-  const tree = buildSubtree(root, options.hideDone, options.measure, vGap);
+  const tree = buildSubtree(root, options.hideDone, options.measure, vGap, options.expanded);
   const nodes = new Map<string, LaidOutNode>();
   const edges: LaidOutEdge[] = [];
 
