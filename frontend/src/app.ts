@@ -37,6 +37,18 @@ import {
 } from "./model/due";
 import { collectNextActions, normalizeNext, setNextAction, suggestNextSibling } from "./model/next";
 import {
+  assignInboxTask,
+  captureTask,
+  createInboxMap,
+  isInbox,
+  mergeInboxMaps,
+  listInboxBranches,
+  openInboxTasks,
+  suggestBranch,
+  workMaps,
+  type InboxBranch,
+} from "./model/inbox";
+import {
   collectReviewBranches,
   defaultPostponeDate,
   laterReview,
@@ -144,6 +156,8 @@ export class App {
   private reviewIndex = 0;
   private reviewReminderDismissed = false;
   private reviewDateStored = false;
+  private filingNodeId: string | null = null;
+  private inboxDragId: string | null = null;
   private activityBaseline: MindMap | null = null;
   private drag:
     | { kind: "pan"; x: number; y: number; panX: number; panY: number }
@@ -197,6 +211,7 @@ export class App {
   private async bootstrap(): Promise<void> {
     const meta = await this.store.getMeta();
     let maps = (await this.store.listMaps()).filter((item) => item?.root && typeof item.root.id === "string");
+    for (const item of maps) normalizeTree(item.root);
     if (!meta.migratedPoc) {
       const poc = readPocLocalStorage();
       if (poc && maps.length === 0) {
@@ -209,15 +224,16 @@ export class App {
       }
       meta.migratedPoc = true;
     }
-    if (maps.length === 0) {
+    if (workMaps(maps).length === 0) {
       const starter = createStarterMap(uiLang());
       await this.store.putMap(starter);
-      maps = [starter];
+      maps = [...maps, starter];
       meta.activeMapId = starter.id;
     }
     for (const item of maps) normalizeTree(item.root);
     this.maps = maps;
-    const active = maps.find((item) => item.id === meta.activeMapId) ?? maps[0];
+    const normal = workMaps(maps);
+    const active = normal.find((item) => item.id === meta.activeMapId) ?? normal[0];
     if (!active) {
       this.map = null;
       this.selectedId = null;
@@ -270,6 +286,32 @@ export class App {
     $("due-week").addEventListener("click", () => this.toggleDue("week"));
     $("next-view").addEventListener("click", () => this.toggleNextActions(true));
     $("review-view").addEventListener("click", () => this.openReview());
+    $("inbox-view").addEventListener("click", () => void this.toggleInbox(Boolean($("inbox").hidden)));
+    $("inbox-close").addEventListener("click", () => void this.toggleInbox(false));
+    $("inbox-search").addEventListener("input", () => this.renderInboxBranches());
+    $("inbox-suggest-use").addEventListener("click", () => void this.fileInboxOnSuggestion());
+    $("capture-input").addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        void this.saveCapture();
+      } else if (event.key === "Escape") {
+        event.preventDefault();
+        this.closeCapture();
+      }
+    });
+    $("canvas").addEventListener("dragover", (event) => {
+      if (!this.inboxDragId) return;
+      event.preventDefault();
+    });
+    $("canvas").addEventListener("drop", (event) => {
+      if (!this.inboxDragId) return;
+      event.preventDefault();
+      const node = (event.target as Element | null)?.closest?.(".node");
+      const nodeId = node?.getAttribute("data-id");
+      const taskId = this.inboxDragId;
+      this.inboxDragId = null;
+      if (nodeId && taskId) void this.fileInboxTask(taskId, nodeId);
+    });
     $("review-close").addEventListener("click", () => this.closeReview());
     $("review").addEventListener("click", (event) => {
       if (event.target === $("review")) this.closeReview();
@@ -432,14 +474,15 @@ export class App {
   private fillMapSelect(): void {
     const select = $("map-select") as HTMLSelectElement;
     select.replaceChildren();
-    for (const map of this.maps) {
+    for (const map of workMaps(this.maps)) {
       const option = document.createElement("option");
       option.value = map.id;
       option.textContent = map.title;
       select.append(option);
     }
     if (this.map) select.value = this.map.id;
-    ($("map-delete") as HTMLButtonElement).disabled = this.maps.length <= 1;
+    ($("map-delete") as HTMLButtonElement).disabled = workMaps(this.maps).length <= 1;
+    this.renderInboxButton();
     this.syncEmptyState();
     const hideDone = $("hide-done") as HTMLButtonElement;
     if (uiLang() === "de") hideDone.textContent = this.map?.hideDone ? "Erledigte zeigen" : "Erledigte ausblenden";
@@ -816,6 +859,19 @@ export class App {
     const typingInField =
       target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement;
     if (this.editing) return;
+    if (!typingInField && event.key === "/" && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      event.preventDefault();
+      this.openCapture();
+      return;
+    }
+    if (!$("capture").hidden && event.key === "Escape") {
+      this.closeCapture();
+      return;
+    }
+    if (!$("inbox").hidden && event.key === "Escape" && !typingInField) {
+      void this.toggleInbox(false);
+      return;
+    }
     if (!$("search").hidden) {
       if (event.key === "Escape") this.toggleSearch(false);
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "f") event.preventDefault();
@@ -1140,7 +1196,7 @@ export class App {
 
   private async createMap(template: TemplateId | null, lang: TemplateLang): Promise<void> {
     const maxMaps = this.entitlements?.gating ? this.entitlements.limits.maxMaps : null;
-    if (maxMaps != null && this.maps.length >= maxMaps) {
+    if (maxMaps != null && workMaps(this.maps).length >= maxMaps) {
       this.setSyncStatus("Map limit reached");
       return;
     }
@@ -1186,7 +1242,7 @@ export class App {
   }
 
   private async deleteCurrentMap(): Promise<void> {
-    if (!this.map || this.maps.length <= 1) return;
+    if (!this.map || isInbox(this.map) || workMaps(this.maps).length <= 1) return;
     const id = this.map.id;
     await this.store.putTrash({
       id: `map:${id}`,
@@ -1205,7 +1261,7 @@ export class App {
     }
     await this.store.deleteMap(id);
     this.maps = this.maps.filter((item) => item.id !== id);
-    const next = this.maps[0]!;
+    const next = workMaps(this.maps)[0]!;
     this.map = cloneMap(next);
     this.history.clear();
     this.selectedId = this.map.root.id;
@@ -1583,9 +1639,11 @@ export class App {
       }
       for (const leftover of remoteById.values()) merged.push(leftover);
       this.maps = merged;
-      await this.store.putMaps(merged);
+      await this.reconcileInboxes();
+      await this.store.putMaps(this.maps);
       const activeId = this.map?.id;
-      const active = merged.find((map) => map.id === activeId) ?? merged[0];
+      const current = this.maps.find((map) => map.id === activeId) ?? this.maps[0];
+      const active = current && isInbox(current) ? (workMaps(this.maps)[0] ?? current) : current;
       if (active) {
         this.map = cloneMap(active);
         this.selectedId = this.map.root.id;
@@ -1655,6 +1713,14 @@ export class App {
     if (this.map.version == null) return;
     try {
       const versions = await listMapVersions();
+      const known = new Set(this.maps.map((map) => map.id));
+      if (versions.some((item) => !known.has(item.id))) {
+        await this.syncAllMaps();
+        this.renderInboxButton();
+        if (!$("inbox").hidden) this.renderInbox();
+        return;
+      }
+      await this.pullInbox(versions);
       const summary = versions.find((item) => item.id === this.map?.id);
       if (!summary) {
         await this.syncAllMaps();
@@ -1676,6 +1742,21 @@ export class App {
     } catch {
       this.setSyncStatus("Offline");
     }
+  }
+
+  private async pullInbox(versions: Array<{ id: string; version: number }>): Promise<void> {
+    const inbox = this.maps.find((map) => isInbox(map));
+    if (!inbox || inbox.version == null) return;
+    const summary = versions.find((item) => item.id === inbox.id);
+    if (!summary || summary.version === inbox.version) return;
+    const remote = await getRemoteMap(inbox.id);
+    if (!remote || remote.version === inbox.version) return;
+    const next = remoteToMap(remote);
+    const index = this.maps.findIndex((map) => map.id === next.id);
+    if (index >= 0) this.maps[index] = cloneMap(next);
+    await this.store.putMap(next);
+    this.renderInboxButton();
+    if (!$("inbox").hidden) this.renderInbox();
   }
 
   private openConflict(local: MindMap, server: MindMap): void {
@@ -1934,7 +2015,7 @@ export class App {
     $("next-title").textContent = lang === "de" ? "Nächste Schritte" : "Next actions";
     $("next-empty").textContent = lang === "de" ? "Kein nächster Schritt ist markiert." : "No next action is marked.";
     $("next-close").textContent = lang === "de" ? "Schließen" : "Close";
-    const maps = this.maps.map((item) => (this.map && item.id === this.map.id ? this.map : item));
+    const maps = workMaps(this.maps.map((item) => (this.map && item.id === this.map.id ? this.map : item)));
     const hits = collectNextActions(maps);
     const list = $("next-results");
     list.replaceChildren();
@@ -1962,7 +2043,7 @@ export class App {
       return;
     }
     $("due-title").textContent = range === "today" ? "Today" : "This week";
-    const maps = this.maps.map((item) => (this.map && item.id === this.map.id ? this.map : item));
+    const maps = workMaps(this.maps.map((item) => (this.map && item.id === this.map.id ? this.map : item)));
     const hits = collectDueTasks(maps, range, localDate());
     const list = $("due-results");
     list.replaceChildren();
@@ -2235,7 +2316,7 @@ export class App {
   }
 
   private reviewMaps(): MindMap[] {
-    return this.maps.map((item) => (this.map && item.id === this.map.id ? this.map : item));
+    return workMaps(this.maps.map((item) => (this.map && item.id === this.map.id ? this.map : item)));
   }
 
   private openReview(): void {
@@ -2418,6 +2499,256 @@ export class App {
         this.render();
       });
       list.append(item);
+    }
+  }
+
+  private renderInboxButton(): void {
+    const inbox = this.maps.find((map) => isInbox(map));
+    const count = inbox ? openInboxTasks(inbox).length : 0;
+    const lang = uiLang();
+    const label = lang === "de" ? "Eingang" : "Inbox";
+    $("inbox-view").textContent = count > 0 ? `${label} ${count}` : label;
+  }
+
+  private openCapture(): void {
+    const lang = uiLang();
+    const input = $("capture-input") as HTMLInputElement;
+    input.placeholder = lang === "de" ? "Aufgabe erfassen" : "Capture a task";
+    input.value = "";
+    $("capture").hidden = false;
+    input.focus();
+  }
+
+  private closeCapture(): void {
+    $("capture").hidden = true;
+    ($("capture-input") as HTMLInputElement).value = "";
+    $("canvas").focus();
+  }
+
+  private async saveCapture(): Promise<void> {
+    const input = $("capture-input") as HTMLInputElement;
+    const text = input.value;
+    const inbox = await this.ensureInbox();
+    if (!captureTask(inbox, text)) return;
+    await this.storeInbox(inbox);
+    input.value = "";
+    input.focus();
+    this.renderInboxButton();
+    if (!$("inbox").hidden) this.renderInbox();
+  }
+
+  private async toggleInbox(open: boolean): Promise<void> {
+    $("inbox").hidden = !open;
+    if (!open) {
+      this.filingNodeId = null;
+      $("inbox-file").hidden = true;
+      $("canvas").focus();
+      return;
+    }
+    await this.ensureInbox();
+    this.renderInbox();
+  }
+
+  private renderInbox(): void {
+    const lang = uiLang();
+    $("inbox-title").textContent = lang === "de" ? "Eingang" : "Inbox";
+    $("inbox-empty").textContent = lang === "de" ? "Der Eingang ist leer." : "Inbox is empty.";
+    $("inbox-close").textContent = lang === "de" ? "Schließen" : "Close";
+    ($("inbox-search") as HTMLInputElement).placeholder = lang === "de" ? "Zweig suchen" : "Search branches";
+    const inbox = this.maps.find((map) => isInbox(map));
+    const tasks = inbox ? openInboxTasks(inbox) : [];
+    const list = $("inbox-list");
+    list.replaceChildren();
+    $("inbox-empty").hidden = tasks.length > 0;
+    for (const task of tasks) {
+      const item = document.createElement("li");
+      item.draggable = true;
+      item.dataset.id = task.id;
+      const label = document.createElement("span");
+      label.className = "inbox-task";
+      const text = document.createElement("span");
+      text.textContent = task.text;
+      label.append(text);
+      if (task.due) {
+        const due = document.createElement("span");
+        due.className = "inbox-due";
+        due.textContent = task.due;
+        label.append(due);
+      }
+      const file = document.createElement("button");
+      file.type = "button";
+      file.textContent = lang === "de" ? "Einsortieren" : "File";
+      file.addEventListener("click", () => this.openInboxFile(task.id));
+      item.append(label, file);
+      item.addEventListener("dragstart", (event) => {
+        this.inboxDragId = task.id;
+        event.dataTransfer?.setData("text/plain", task.id);
+      });
+      item.addEventListener("dragend", () => {
+        this.inboxDragId = null;
+      });
+      list.append(item);
+    }
+    this.renderInboxButton();
+    if (this.filingNodeId) this.renderInboxBranches();
+  }
+
+  private openInboxFile(nodeId: string): void {
+    this.filingNodeId = nodeId;
+    $("inbox-file").hidden = false;
+    ($("inbox-search") as HTMLInputElement).value = "";
+    this.renderInboxBranches();
+    ($("inbox-search") as HTMLInputElement).focus();
+  }
+
+  private renderInboxBranches(): void {
+    if (!this.filingNodeId) return;
+    const lang = uiLang();
+    const inbox = this.maps.find((map) => isInbox(map));
+    const task = inbox?.root.children.find((child) => child.id === this.filingNodeId);
+    const maps = this.liveMaps();
+    const branches = listInboxBranches(maps);
+    const suggestion = task ? suggestBranch(task.text, branches, maps) : null;
+    const suggest = $("inbox-suggest");
+    const use = $("inbox-suggest-use") as HTMLButtonElement;
+    if (suggestion) {
+      suggest.hidden = false;
+      use.hidden = false;
+      suggest.textContent = lang === "de" ? `Vorschlag: ${suggestion.path}` : `Suggestion: ${suggestion.path}`;
+      use.textContent = lang === "de" ? "Vorschlag übernehmen" : "Use suggestion";
+      use.dataset.mapId = suggestion.mapId;
+      use.dataset.nodeId = suggestion.nodeId;
+    } else {
+      suggest.hidden = true;
+      use.hidden = true;
+    }
+    const query = ($("inbox-search") as HTMLInputElement).value.trim().toLowerCase();
+    const list = $("inbox-branches");
+    list.replaceChildren();
+    for (const branch of branches) {
+      if (query && !branch.path.toLowerCase().includes(query)) continue;
+      const item = document.createElement("li");
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = branch.path;
+      button.addEventListener("click", () => void this.fileInboxTask(this.filingNodeId!, branch.nodeId, branch.mapId));
+      item.append(button);
+      list.append(item);
+    }
+  }
+
+  private async fileInboxOnSuggestion(): Promise<void> {
+    const use = $("inbox-suggest-use") as HTMLButtonElement;
+    if (!this.filingNodeId || !use.dataset.mapId || !use.dataset.nodeId) return;
+    await this.fileInboxTask(this.filingNodeId, use.dataset.nodeId, use.dataset.mapId);
+  }
+
+  private async fileInboxTask(taskId: string, targetNodeId: string, mapId?: string): Promise<void> {
+    const inbox = this.maps.find((map) => isInbox(map));
+    if (!inbox) return;
+    const maps = this.liveMaps();
+    const target = mapId
+      ? maps.find((map) => map.id === mapId)
+      : maps.find((map) => map.id === this.map?.id) ?? null;
+    if (!target || isInbox(target)) return;
+    const branchId = this.branchForDrop(target, targetNodeId);
+    if (!branchId) return;
+    const moved = assignInboxTask(inbox, taskId, target, branchId);
+    if (!moved) return;
+    if (this.map?.id === target.id) {
+      this.map = cloneMap(target);
+      this.selectedId = moved.id;
+    }
+    const index = this.maps.findIndex((map) => map.id === target.id);
+    if (index >= 0) this.maps[index] = cloneMap(target);
+    await this.store.putMap(target);
+    await this.storeInbox(inbox);
+    if (this.session?.authenticated) {
+      try {
+        await pushMap(target);
+      } catch {
+        this.setSyncStatus("Offline");
+      }
+    }
+    this.filingNodeId = null;
+    $("inbox-file").hidden = true;
+    this.renderInbox();
+    this.render();
+  }
+
+  private branchForDrop(map: MindMap, nodeId: string): string | null {
+    const node = findNode(map.root, nodeId);
+    if (!node) return null;
+    if (node.children.length > 0 || node.id === map.root.id) return node.id;
+    return findParent(map.root, node.id)?.id ?? map.root.id;
+  }
+
+  private liveMaps(): MindMap[] {
+    return this.maps.map((item) => (this.map && item.id === this.map.id ? this.map : item));
+  }
+
+  private async reconcileInboxes(): Promise<void> {
+    const merged = mergeInboxMaps(this.maps);
+    if (merged.removed.length === 0) return;
+    this.maps = merged.maps;
+    for (const extra of merged.removed) {
+      await this.store.deleteMap(extra.id);
+      if (this.session?.authenticated && extra.version != null) {
+        try {
+          await removeRemoteMap(extra.id);
+        } catch {
+          this.setSyncStatus("Offline");
+        }
+      }
+    }
+    const inbox = this.maps.find((map) => isInbox(map));
+    if (inbox) await this.storeInbox(inbox);
+  }
+
+  private async ensureInbox(): Promise<MindMap> {
+    const existing = this.maps.find((map) => isInbox(map));
+    if (existing) return existing;
+    if (this.session?.authenticated) {
+      try {
+        const remote = await downloadMaps();
+        const found = remote.find((map) => isInbox(map));
+        if (found) {
+          await this.store.putMap(found);
+          this.maps.push(found);
+          return found;
+        }
+      } catch {
+        this.setSyncStatus("Offline");
+      }
+    }
+    const inbox = createInboxMap();
+    await this.store.putMap(inbox);
+    this.maps.push(inbox);
+    if (this.session?.authenticated) {
+      try {
+        const saved = await pushMap(inbox);
+        await this.store.replaceMapId(inbox.id, saved);
+        this.maps[this.maps.length - 1] = saved;
+        return saved;
+      } catch {
+        this.setSyncStatus("Offline");
+      }
+    }
+    return inbox;
+  }
+
+  private async storeInbox(inbox: MindMap): Promise<void> {
+    await this.store.putMap(inbox);
+    const index = this.maps.findIndex((map) => map.id === inbox.id);
+    if (index >= 0) this.maps[index] = cloneMap(inbox);
+    if (this.session?.authenticated) {
+      try {
+        const saved = await pushMap(inbox);
+        await this.store.putMap(saved);
+        if (index >= 0) this.maps[index] = saved;
+      } catch {
+        this.setSyncStatus("Offline");
+      }
     }
   }
 }

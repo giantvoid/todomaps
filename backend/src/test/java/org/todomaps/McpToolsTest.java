@@ -85,6 +85,7 @@ class McpToolsTest {
                 "list_due_tasks",
                 "set_next_action",
                 "list_next_actions",
+                "capture",
                 "publish_map",
                 "unpublish_map",
                 "export_map",
@@ -314,6 +315,19 @@ class McpToolsTest {
         assertTrue(clearedNote.get("root").get("children").get(0).get("note") == null
                 || clearedNote.get("root").get("children").get(0).get("note").isMissingNode()
                 || clearedNote.get("root").get("children").get(0).get("note").isNull());
+
+        JsonNode captured = ok(owner, "capture", Map.of("text", "Etengo anrufen", "due", "2027-01-15"));
+        assertEquals("Etengo anrufen", captured.get("text").asString());
+        assertEquals("2027-01-15", captured.get("due").asString());
+        JsonNode inbox = ok(owner, "get_map", Map.of("mapId", captured.get("mapId").asString()));
+        assertEquals("Inbox", inbox.get("title").asString());
+        assertTrue(inbox.get("root").get("inbox").asBoolean());
+        assertEquals("Etengo anrufen", inbox.get("root").get("children").get(0).get("text").asString());
+        JsonNode again = ok(owner, "capture", Map.of("text", "Kartons kaufen"));
+        assertEquals(captured.get("mapId").asString(), again.get("mapId").asString());
+        assertTrue(again.get("due") == null || again.get("due").isNull());
+        assertError(owner, "capture", Map.of("text", "Bad date", "due", "tomorrow"), "due");
+        assertError(other, "get_map", Map.of("mapId", captured.get("mapId").asString()), "Map not found");
 
         owner.closeGracefully();
         other.closeGracefully();

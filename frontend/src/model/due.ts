@@ -183,7 +183,12 @@ export function normalizeTree(node: MapNode): void {
   } else {
     delete node.touchedAt;
   }
-  for (const child of node.children) normalizeTree(child);
+  if (node.inbox === true) node.inbox = true;
+  else delete node.inbox;
+  for (const child of node.children) {
+    delete child.inbox;
+    normalizeTree(child);
+  }
 }
 
 export function nodeChrome(node: MapNode, today = localDate(), lang: "de" | "en" = "en"): string {

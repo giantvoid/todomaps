@@ -42,6 +42,7 @@
           <tr><td>Delete</td><td>Delete the selected node</td></tr>
           <tr><td>Ctrl+Z / Ctrl+Y</td><td>Undo / redo. The Undo and Redo buttons do the same.</td></tr>
           <tr><td>Ctrl+F / Ctrl+K</td><td>Search</td></tr>
+          <tr><td>/</td><td>Capture a task into the Inbox. Enter saves it.</td></tr>
           <tr><td>Right-click</td><td>Open the node menu</td></tr>
           <tr><td>+ / −</td><td>Collapse or expand</td></tr>
           <tr><td>?</td><td>Open the short help in the editor</td></tr>
@@ -62,6 +63,10 @@
       <h2>Next actions</h2>
       <p>Each branch can mark one open task as its next action. Select the task and press N, or use the node menu, to set or clear it. The map marks that task with the theme accent. Next, also called Nächste Schritte, lists every next action across maps with its path, for example Akquise › Welle 1 › Etengo anschreiben. Click a row to jump to the node. When a next action is marked done, the app suggests the next open sibling. Accept the hint to set it. The app never sets the next action by itself. Undo reverses the change. The mark syncs with the map.</p>
       <p lang="de">Jeder Zweig kann eine offene Aufgabe als nächsten Schritt markieren. Wähle die Aufgabe und drücke N, oder nutze das Knotenmenü, um den Schritt zu setzen oder aufzuheben. Die Karte hebt diese Aufgabe mit der Akzentfarbe des Designs hervor. Nächste Schritte, auch Next actions, listet jeden nächsten Schritt aller Karten mit seinem Pfad, zum Beispiel Akquise › Welle 1 › Etengo anschreiben. Ein Klick auf eine Zeile springt zum Knoten. Wird ein nächster Schritt erledigt, schlägt die App die nächste offene Geschwisteraufgabe vor. Übernehmen setzt sie. Die App setzt den nächsten Schritt nie von selbst. Rückgängig macht die Änderung rückgängig. Die Markierung wird mit der Karte synchronisiert.</p>
+
+      <h2>Inbox</h2>
+      <p>Press / anywhere in the editor to capture a task. Enter saves it in the Inbox and keeps the input open for the next one. The Inbox stays out of the map list. Open Eingang or Inbox to see the captured tasks. Drag a task onto a branch, or choose File and pick a branch. The branch search filters the list. A suggestion appears only when one branch shares more words with the task than the others. The suggestion stays a suggestion until you accept it. The match is computed in this browser.</p>
+      <p lang="de">Drücke / irgendwo im Editor, um eine Aufgabe zu erfassen. Enter speichert sie im Eingang und lässt das Feld für die nächste Aufgabe offen. Der Eingang steht nicht in der Kartenliste. Öffne Eingang, um die erfassten Aufgaben zu sehen. Ziehe eine Aufgabe auf einen Zweig, oder wähle Einsortieren und dann einen Zweig. Die Zweigsuche filtert die Liste. Ein Vorschlag erscheint nur, wenn ein Zweig mehr Wörter mit der Aufgabe teilt als die anderen. Der Vorschlag bleibt ein Vorschlag, bis du ihn übernimmst. Der Abgleich läuft in diesem Browser.</p>
 
       <h2>Weekly review</h2>
       <p>Review walks every branch that still has an open task. A branch is marked when nothing in it was completed or edited for 14 days. Nodes saved before this review have no activity time of their own, so the branch uses the map's last update until one of those nodes is edited. Continue leaves the branch as it is, and can set its next action. Postpone sets a due date on the open tasks in that branch. Move to trash deletes the branch, and Trash can restore it for 30 days. The end screen says Review done and stores the date. If the last review is more than 7 days ago, a small reminder offers to start again. Signed-in accounts keep that date on the server.</p>
@@ -121,6 +126,7 @@
           <tr><td><code>list_due_tasks</code></td><td>List nodes with a due date in an inclusive from/to range. Omitted dates mean today through the next 6 days.</td></tr>
           <tr><td><code>set_next_action</code></td><td>Mark an open task as the next action of its branch, or clear it. A branch can have only one next action.</td></tr>
           <tr><td><code>list_next_actions</code></td><td>List next actions across maps, with map, node id, and path. Optional map id limits the list.</td></tr>
+          <tr><td><code>capture</code></td><td>Add a task to the Inbox. Optional due is YYYY-MM-DD. Creates the Inbox on first use.</td></tr>
           <tr><td><code>publish_map</code></td><td>Publish a read-only link.</td></tr>
           <tr><td><code>unpublish_map</code></td><td>Retract that link.</td></tr>
           <tr><td><code>export_map</code></td><td>Export one map as json, markdown, or opml.</td></tr>
@@ -158,6 +164,11 @@ curl https://todomaps.org/api/public/maps/publicslug12</code></pre>
       <pre><code>curl -X PUT -H "Authorization: Bearer tm_your_token" -H "Content-Type: application/json" \
   -d '{"version":2,"title":"Akquise","theme":"light","hideDone":false,"root":{"id":"root","text":"Inbox","done":false,"collapsed":false,"children":[{"id":"task","text":"Call","done":false,"collapsed":false,"due":"2026-12-31","dueTime":"09:30","priority":"high","note":"Bring the contract","children":[]}]}}' \
   https://todomaps.org/api/maps/11111111-1111-1111-1111-111111111111</code></pre>
+
+      <h2 lang="de">Eingang</h2>
+      <div lang="de">
+        <p>Drücke / irgendwo im Editor, um eine Aufgabe zu erfassen. Enter speichert sie im Eingang. Ziehe eine Aufgabe auf einen Zweig oder sortiere sie mit Einsortieren ein. Ein lokaler Vorschlag erscheint nur, wenn ein Zweig klar besser passt, und wird erst nach deiner Bestätigung übernommen.</p>
+      </div>
 
       <h2 lang="de">Wochenrückblick</h2>
       <div lang="de">
@@ -207,6 +218,7 @@ curl https://todomaps.org/api/public/maps/publicslug12</code></pre>
             <tr><td><code>list_due_tasks</code></td><td>Knoten mit Fälligkeit in einem einschließenden Bereich from/to auflisten. Ohne Daten gilt heute bis in 6 Tagen.</td></tr>
             <tr><td><code>set_next_action</code></td><td>Eine offene Aufgabe als nächsten Schritt ihres Zweigs setzen oder die Markierung aufheben. Ein Zweig hat nur einen nächsten Schritt.</td></tr>
             <tr><td><code>list_next_actions</code></td><td>Nächste Schritte aller Karten mit Karte, Knoten-Id und Pfad auflisten. Eine optionale Karten-Id grenzt die Liste ein.</td></tr>
+            <tr><td><code>capture</code></td><td>Eine Aufgabe in den Eingang legen. Optionales due ist YYYY-MM-DD. Legt den Eingang beim ersten Mal an.</td></tr>
             <tr><td><code>publish_map</code></td><td>Einen Nur-Lese-Link veröffentlichen.</td></tr>
             <tr><td><code>unpublish_map</code></td><td>Diesen Link zurückziehen.</td></tr>
             <tr><td><code>export_map</code></td><td>Eine Karte als json, markdown oder opml exportieren.</td></tr>
