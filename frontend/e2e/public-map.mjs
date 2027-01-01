@@ -74,6 +74,9 @@ try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   let version = 1;
   let extra = "";
+  await page.route("**/api/me", async (route) => {
+    await route.fulfill({ status: 401, contentType: "application/json", body: "{}" });
+  });
   await page.route(`**/api/public/maps/${slug}`, async (route) => {
     await route.fulfill({
       status: 200,
@@ -124,6 +127,9 @@ try {
   await page.waitForFunction(() => document.body.textContent?.includes("Live item"), null, { timeout: 8000 });
 
   const fresh = await browser.newPage({ viewport: { width: 1280, height: 800 }, locale: "de-DE" });
+  await fresh.route("**/api/me", async (route) => {
+    await route.fulfill({ status: 401, contentType: "application/json", body: "{}" });
+  });
   await fresh.goto(`${origin}/app`, { waitUntil: "domcontentloaded" });
   await fresh.waitForSelector("#canvas.ready", { timeout: 10000 });
   const starter = await fresh.evaluate(() => ({

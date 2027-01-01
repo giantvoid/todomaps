@@ -3,6 +3,10 @@ import { chromium } from "playwright";
 
 const port = 4183;
 const origin = `http://127.0.0.1:${port}`;
+const fixedNow = "2026-12-31T12:00:00.000Z";
+const today = "2026-12-31";
+const soon = "2027-01-02";
+const overdue = "2026-12-26";
 
 function waitForServer(url, timeoutMs) {
   const started = Date.now();
@@ -27,17 +31,19 @@ function waitForServer(url, timeoutMs) {
   });
 }
 
-function shiftDate(iso, days) {
-  const [year, month, day] = iso.split("-").map(Number);
-  const date = new Date(year, month - 1, day + days);
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, "0");
-  const d = String(date.getDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
-}
-
 function overlaps(a, b) {
   return !(a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top);
+}
+
+async function stubBackend(page) {
+  await page.route("**/api/**", async (route) => {
+    const url = route.request().url();
+    if (url.includes("/api/me")) {
+      await route.fulfill({ status: 401, contentType: "application/json", body: "{}" });
+      return;
+    }
+    await route.fulfill({ status: 404, contentType: "application/json", body: "{}" });
+  });
 }
 
 const preview = spawn(
@@ -55,14 +61,16 @@ try {
   await waitForServer(`${origin}/app`, 20000);
   if (preview.exitCode !== null) throw new Error("preview server exited before the test started");
   browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
-  const page = await browser.newPage({ viewport: { width: 1400, height: 900 }, locale: "de-DE" });
-  await page.goto(`${origin}/app`, { waitUntil: "domcontentloaded" });
-  const today = await page.evaluate(() => {
-    const now = new Date();
-    const month = String(now.getMonth() + 1).padStart(2, "0");
-    const day = String(now.getDate()).padStart(2, "0");
-    return `${now.getFullYear()}-${month}-${day}`;
+  const context = await browser.newContext({
+    viewport: { width: 1400, height: 900 },
+    locale: "de-DE",
+    timezoneId: "UTC",
   });
+  const page = await context.newPage();
+  await page.clock.setFixedTime(fixedNow);
+  await stubBackend(page);
+  await page.goto(`${origin}/app`, { waitUntil: "domcontentloaded" });
+  await page.waitForSelector("#canvas.ready", { timeout: 10000 });
 
   const map = {
     id: "due-layout",
@@ -78,11 +86,11 @@ try {
       collapsed: false,
       children: [
         { id: "left-today", text: "GitHub-Profil aufräumen (01.01.)", done: false, collapsed: false, due: today, side: "left", children: [] },
-        { id: "left-soon", text: "CV final prüfen (04.01.)", done: false, collapsed: false, due: shiftDate(today, 2), side: "left", children: [] },
-        { id: "left-over", text: "in Gesprächen erst zuhören und Bedarf notieren", done: false, collapsed: false, due: shiftDate(today, -5), side: "left", children: [] },
+        { id: "left-soon", text: "CV final prüfen (04.01.)", done: false, collapsed: false, due: soon, side: "left", children: [] },
+        { id: "left-over", text: "in Gesprächen erst zuhören und Bedarf notieren", done: false, collapsed: false, due: overdue, side: "left", children: [] },
         { id: "right-today", text: "GitHub-Profil aufräumen (01.01.)", done: false, collapsed: false, due: today, side: "right", children: [] },
-        { id: "right-soon", text: "CV final prüfen (04.01.)", done: false, collapsed: false, due: shiftDate(today, 2), side: "right", children: [] },
-        { id: "right-over", text: "in Gesprächen erst zuhören und Bedarf notieren", done: false, collapsed: false, due: shiftDate(today, -5), side: "right", children: [] },
+        { id: "right-soon", text: "CV final prüfen (04.01.)", done: false, collapsed: false, due: soon, side: "right", children: [] },
+        { id: "right-over", text: "in Gesprächen erst zuhören und Bedarf notieren", done: false, collapsed: false, due: overdue, side: "right", children: [] },
       ],
     },
   };
@@ -111,7 +119,24 @@ try {
     }, stored);
     await page.reload({ waitUntil: "domcontentloaded" });
     await page.waitForSelector("#canvas.ready", { timeout: 10000 });
-    await page.waitForFunction(() => document.querySelectorAll("#canvas .due").length >= 6);
+    try {
+      await page.waitForFunction(() => {
+        const selected = document.querySelector("#map-select");
+        const title = selected instanceof HTMLSelectElement ? selected.selectedOptions[0]?.textContent : "";
+        return title === "Due layout" && document.querySelectorAll("#canvas .due").length >= 6;
+      }, null, { timeout: 10000 });
+    } catch (error) {
+      const state = await page.evaluate(() => {
+        const selected = document.querySelector("#map-select");
+        return {
+          title: selected instanceof HTMLSelectElement ? selected.selectedOptions[0]?.textContent ?? "" : "",
+          badges: [...document.querySelectorAll("#canvas .due")].map((node) => node.textContent),
+          nodes: document.querySelectorAll("#canvas .node").length,
+          today: new Date().toISOString(),
+        };
+      });
+      throw new Error(`${theme}: due badges did not appear: ${JSON.stringify(state)}`, { cause: error });
+    }
   }
 
   for (const theme of ["light", "dark", "ascii-light", "ascii-dark", "concrete", "cyberpunk"]) {
