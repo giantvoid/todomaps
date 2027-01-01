@@ -2,10 +2,12 @@ package org.todomaps.config;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
+import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
@@ -24,6 +26,20 @@ import tools.jackson.databind.ObjectMapper;
 public class SecurityConfig {
 
     @Bean
+    @Order(1)
+    SecurityFilterChain calendarFeedSecurityFilterChain(HttpSecurity http) throws Exception {
+        http
+                .securityMatcher("/api/cal/**")
+                .csrf(AbstractHttpConfigurer::disable)
+                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .authorizeHttpRequests(auth -> auth.anyRequest().permitAll())
+                .requestCache(AbstractHttpConfigurer::disable)
+                .securityContext(AbstractHttpConfigurer::disable);
+        return http.build();
+    }
+
+    @Bean
+    @Order(2)
     SecurityFilterChain securityFilterChain(
             HttpSecurity http,
             LinkingOAuth2UserService oauth2UserService,
@@ -41,7 +57,7 @@ public class SecurityConfig {
                 .csrf(csrf -> csrf
                         .csrfTokenRepository(csrfRepository)
                         .csrfTokenRequestHandler(csrfHandler)
-                        .ignoringRequestMatchers("/mcp", "/mcp/**")
+                        .ignoringRequestMatchers("/mcp", "/mcp/**", "/api/cal/**")
                         .ignoringRequestMatchers(request -> {
                             String authorization = request.getHeader("Authorization");
                             return authorization != null && authorization.regionMatches(true, 0, "Bearer ", 0, 7);
@@ -57,10 +73,9 @@ public class SecurityConfig {
                                 "/v3/api-docs/**",
                                 "/actuator/health",
                                 "/oauth2/**",
-                                "/login/**",
-                                "/cal/**")
+                                "/login/**")
                         .permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/me")
+                        .requestMatchers(HttpMethod.GET, "/api/me", "/api/cal/**")
                         .permitAll()
                         .requestMatchers("/api/**", "/mcp", "/mcp/**")
                         .authenticated()

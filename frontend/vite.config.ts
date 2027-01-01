@@ -109,7 +109,6 @@ export default defineConfig({
       "/oauth2": apiProxy,
       "/login": apiProxy,
       "/mcp": apiProxy,
-      "/cal": apiProxy,
     },
   },
 });

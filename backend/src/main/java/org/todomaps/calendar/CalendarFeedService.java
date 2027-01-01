@@ -68,7 +68,7 @@ public class CalendarFeedService {
             feed.replace(hash(secret), secret.substring(0, 8), now);
         }
         feeds.save(feed);
-        String url = publicUrl() + "/cal/" + secret + ".ics";
+        String url = publicUrl() + "/api/cal/" + secret + ".ics";
         return new CreatedFeed(url, webcal(url), feed.getTokenPrefix(), feed.getCreatedAt());
     }
 

@@ -79,8 +79,8 @@ try {
         status: 201,
         contentType: "application/json",
         body: JSON.stringify({
-          url: "https://todomaps.org/cal/abcd1234feed.ics",
-          webcal: "webcal://todomaps.org/cal/abcd1234feed.ics",
+          url: "https://todomaps.org/api/cal/abcd1234feed.ics",
+          webcal: "webcal://todomaps.org/api/cal/abcd1234feed.ics",
           prefix: "abcd1234",
           createdAt: "2026-01-01T00:00:00Z",
         }),
@@ -147,11 +147,11 @@ try {
   await page.click("#calendar-create");
   await page.waitForSelector("#calendar-secret:not([hidden])", { timeout: 3000 });
   const secret = await page.locator("#calendar-secret").textContent();
-  if (!secret || !secret.includes("https://todomaps.org/cal/abcd1234feed.ics")) {
+  if (!secret || !secret.includes("https://todomaps.org/api/cal/abcd1234feed.ics")) {
     throw new Error(`calendar secret is ${secret}`);
   }
   const webcal = await page.locator("#calendar-webcal").getAttribute("href");
-  if (webcal !== "webcal://todomaps.org/cal/abcd1234feed.ics") throw new Error(`webcal link is ${webcal}`);
+  if (webcal !== "webcal://todomaps.org/api/cal/abcd1234feed.ics") throw new Error(`webcal link is ${webcal}`);
   if (await page.locator("#calendar-webcal").isHidden()) throw new Error("webcal button stayed hidden");
   await page.click("#calendar-revoke");
   await page.waitForFunction(() => document.querySelector("#calendar-status")?.textContent?.includes("Noch kein Kalender-Feed"), null, {
@@ -162,6 +162,9 @@ try {
   const help = await page.locator("body").innerText();
   if (!help.includes("Google Calendar") || !help.includes("Apple Calendar") || !help.includes("Outlook")) {
     throw new Error("help page is missing calendar subscription steps");
+  }
+  if (!help.includes("https://todomaps.org/api/cal/")) {
+    throw new Error("help page is missing the calendar feed address");
   }
   if (!help.includes("Google Kalender") || !help.includes("Apple Kalender")) {
     throw new Error("help page is missing German calendar subscription steps");

@@ -31,7 +31,7 @@ class CalendarRateLimitTest {
 
     @Test
     void calendarFetchesAreRateLimited() throws Exception {
-        String path = "/cal/" + "a".repeat(64) + ".ics";
+        String path = "/api/cal/" + "a".repeat(64) + ".ics";
         mvc.perform(get(path)).andExpect(status().isNotFound());
         mvc.perform(get(path))
                 .andExpect(status().isTooManyRequests())

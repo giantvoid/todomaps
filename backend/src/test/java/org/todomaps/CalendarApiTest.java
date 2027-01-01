@@ -59,8 +59,8 @@ class CalendarApiTest {
 
         MvcResult created = mvc.perform(post("/api/calendar").cookie(session).with(csrf()))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.url").value(org.hamcrest.Matchers.startsWith("http://localhost:5173/cal/")))
-                .andExpect(jsonPath("$.webcal").value(org.hamcrest.Matchers.startsWith("webcal://localhost:5173/cal/")))
+                .andExpect(jsonPath("$.url").value(org.hamcrest.Matchers.startsWith("http://localhost:5173/api/cal/")))
+                .andExpect(jsonPath("$.webcal").value(org.hamcrest.Matchers.startsWith("webcal://localhost:5173/api/cal/")))
                 .andReturn();
         String url = JsonPath.read(created.getResponse().getContentAsString(), "$.url");
         String token = url.substring(url.lastIndexOf('/') + 1, url.length() - 4);
@@ -78,9 +78,10 @@ class CalendarApiTest {
                                 """))
                 .andExpect(status().isOk());
 
-        MvcResult feed = mvc.perform(get("/cal/" + token + ".ics"))
+        MvcResult feed = mvc.perform(get("/api/cal/" + token + ".ics"))
                 .andExpect(status().isOk())
-                .andExpect(header().string("Content-Type", "text/calendar;charset=UTF-8"))
+                .andExpect(header().string("Content-Type", "text/calendar; charset=utf-8"))
+                .andExpect(header().doesNotExist("Set-Cookie"))
                 .andExpect(header().string("Cache-Control", "max-age=300, private"))
                 .andExpect(header().exists("ETag"))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("SUMMARY:Call")))
@@ -88,21 +89,21 @@ class CalendarApiTest {
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("node=task")))
                 .andReturn();
         String etag = feed.getResponse().getHeader("ETag");
-        mvc.perform(get("/cal/" + token + ".ics").header("If-None-Match", etag))
+        mvc.perform(get("/api/cal/" + token + ".ics").header("If-None-Match", etag))
                 .andExpect(status().isNotModified());
 
-        mvc.perform(get("/cal/" + "0".repeat(64) + ".ics")).andExpect(status().isNotFound());
+        mvc.perform(get("/api/cal/" + "0".repeat(64) + ".ics")).andExpect(status().isNotFound());
 
         MvcResult rotated = mvc.perform(post("/api/calendar").cookie(session).with(csrf()))
                 .andExpect(status().isCreated())
                 .andReturn();
         String nextUrl = JsonPath.read(rotated.getResponse().getContentAsString(), "$.url");
         String nextToken = nextUrl.substring(nextUrl.lastIndexOf('/') + 1, nextUrl.length() - 4);
-        mvc.perform(get("/cal/" + token + ".ics")).andExpect(status().isNotFound());
-        mvc.perform(get("/cal/" + nextToken + ".ics")).andExpect(status().isOk());
+        mvc.perform(get("/api/cal/" + token + ".ics")).andExpect(status().isNotFound());
+        mvc.perform(get("/api/cal/" + nextToken + ".ics")).andExpect(status().isOk());
 
         mvc.perform(delete("/api/calendar").cookie(session).with(csrf())).andExpect(status().isNoContent());
-        mvc.perform(get("/cal/" + nextToken + ".ics")).andExpect(status().isNotFound());
+        mvc.perform(get("/api/cal/" + nextToken + ".ics")).andExpect(status().isNotFound());
         mvc.perform(get("/api/calendar").cookie(session))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.active").value(false));

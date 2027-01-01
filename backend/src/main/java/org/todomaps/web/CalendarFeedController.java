@@ -7,7 +7,6 @@ import java.util.HexFormat;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -19,8 +18,6 @@ import org.todomaps.ratelimit.RateLimitService;
 @RestController
 public class CalendarFeedController {
 
-    private static final MediaType CALENDAR = new MediaType("text", "calendar", StandardCharsets.UTF_8);
-
     private final CalendarFeedService feeds;
     private final RateLimitService limits;
 
@@ -29,7 +26,7 @@ public class CalendarFeedController {
         this.limits = limits;
     }
 
-    @GetMapping("/cal/{token}.ics")
+    @GetMapping("/api/cal/{token}.ics")
     public ResponseEntity<String> feed(@PathVariable String token, HttpServletRequest request) {
         limits.checkCalendarFetch(ClientIp.of(request), token);
         String body = feeds.render(token);
@@ -47,7 +44,7 @@ public class CalendarFeedController {
 
     private static HttpHeaders headers(String etag) {
         HttpHeaders headers = new HttpHeaders();
-        headers.setContentType(CALENDAR);
+        headers.set(HttpHeaders.CONTENT_TYPE, "text/calendar; charset=utf-8");
         headers.set(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"todomaps.ics\"");
         headers.setCacheControl(CacheControl.maxAge(java.time.Duration.ofMinutes(5)).cachePrivate());
         headers.setETag(etag);
