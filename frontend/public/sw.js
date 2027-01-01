@@ -1,4 +1,4 @@
-const CACHE = "todomaps-m4-v24";
+const CACHE = "todomaps-m4-v25";
 const PRECACHE = [
   "/",
   "/index.html",

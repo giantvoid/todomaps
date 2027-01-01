@@ -1,4 +1,5 @@
 :root {
+  --toolbar-h: 51px;
   --bg: #f4f6f8;
   --bg-elev: #ffffff;
   --fg: #1b2430;
@@ -46,7 +47,7 @@ html, body, #app, #stage {
   gap: 8px;
   align-items: center;
   padding: 8px 10px;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   min-height: 46px;
   background: color-mix(in srgb, var(--bg-elev) 92%, transparent);
   border-bottom: 1px solid var(--line);
@@ -61,9 +62,10 @@ html, body, #app, #stage {
   min-width: 0;
 }
 
-.toolbar-left { flex: 1 1 auto; }
-.toolbar-center { flex: 0 0 auto; }
-.toolbar-right { flex: 1 1 auto; justify-content: flex-end; }
+.toolbar-left,
+.toolbar-center,
+.toolbar-right { flex: 0 0 auto; }
+.toolbar-right { margin-left: auto; justify-content: flex-end; }
 
 .menu { position: relative; }
 
@@ -311,7 +313,7 @@ html, body, #app, #stage {
 #focus-empty {
   position: absolute;
   left: 50%;
-  top: 72px;
+  top: calc(var(--toolbar-h) + 16px);
   transform: translateX(-50%);
   margin: 0;
   padding: 8px 12px;
@@ -422,7 +424,7 @@ body.public-map #touch-bar { display: none !important; }
   background: color-mix(in srgb, var(--bg) 55%, transparent);
   display: flex;
   justify-content: center;
-  padding-top: 72px;
+  padding-top: calc(var(--toolbar-h) + 16px);
 }
 
 #search[hidden], #due[hidden], #next-actions[hidden], #review[hidden], #review-reminder[hidden], #review-stale[hidden], #review-done[hidden], #review-delete[hidden], #review-postpone[hidden], #review-step[hidden], #review-next-label[hidden], #next-hint[hidden], #trash[hidden], #new-map[hidden], #details[hidden], #help[hidden], #account[hidden], #publish[hidden], #conflict[hidden], #node-editor[hidden], #public-bar[hidden], #publish-url[hidden], #token-secret[hidden], #calendar-secret[hidden], #calendar-copy[hidden], #calendar-webcal[hidden], #calendar-revoke[hidden], #empty-state[hidden], #node-menu[hidden], #capture[hidden], #inbox[hidden], #inbox-file[hidden], #inbox-suggest[hidden], #inbox-suggest-use[hidden] { display: none !important; }
@@ -739,7 +741,7 @@ html[data-theme="cyberpunk"] .node.selected .node-bg {
 #capture input { width: 100%; }
 #inbox {
   position: absolute;
-  top: 56px;
+  top: calc(var(--toolbar-h) + 8px);
   right: 12px;
   z-index: 11;
   width: min(320px, calc(100% - 24px));
@@ -794,4 +796,8 @@ body.public-map #details, body.public-map #due, body.public-map #next-actions, b
 @media (max-width: 1360px) and (min-width: 821px) {
   .brand { display: none; }
   #map-select { width: 128px; }
+}
+
+@media (max-width: 1220px) and (min-width: 821px) {
+  .toolbar-center { order: 3; flex: 1 1 100%; }
 }

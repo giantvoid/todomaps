@@ -562,6 +562,7 @@ export class App {
     }
     this.focusView = buildFocus(this.map, this.focusMode, localDate(), this.focusHold);
     this.renderFocusBar();
+    document.documentElement.style.setProperty("--toolbar-h", `${$("toolbar").offsetHeight}px`);
     this.layout = layoutMap(this.map.root, {
       hideDone: this.map.hideDone,
       measure: (node) => measureNode(node, theme),

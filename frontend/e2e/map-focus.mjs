@@ -96,14 +96,47 @@ try {
     return selected instanceof HTMLSelectElement && selected.selectedOptions[0]?.textContent === "Focus map";
   }, null, { timeout: 10000 });
 
-  const overlap = await page.evaluate(() => {
-    const inbox = document.querySelector("#inbox-view")?.getBoundingClientRect();
-    const view = document.querySelector("#view-menu-btn")?.getBoundingClientRect();
-    if (!inbox || !view) return "missing toolbar buttons";
-    if (inbox.right > view.left + 0.5) return `inbox ends at ${inbox.right}, view starts at ${view.left}`;
-    return "";
+  const toolbarHits = () => page.evaluate(() => {
+    const toolbar = document.querySelector("#toolbar");
+    if (!(toolbar instanceof HTMLElement)) return ["missing toolbar"];
+    const bar = toolbar.getBoundingClientRect();
+    const items = [...toolbar.querySelectorAll("button, select, .brand, #sync-status")]
+      .filter((el) => {
+        const style = getComputedStyle(el);
+        const box = el.getBoundingClientRect();
+        return style.display !== "none" && style.visibility !== "hidden" && box.width > 0 && box.height > 0 && !el.closest(".menu-panel");
+      })
+      .map((el) => {
+        const box = el.getBoundingClientRect();
+        return { id: el.id || el.className || el.tagName, box };
+      });
+    const hits = [];
+    for (const item of items) {
+      if (item.box.left < bar.left - 0.5 || item.box.right > bar.right + 0.5) {
+        hits.push(`${item.id} leaves the toolbar`);
+      }
+    }
+    for (let i = 0; i < items.length; i++) {
+      for (let j = i + 1; j < items.length; j++) {
+        const a = items[i].box;
+        const b = items[j].box;
+        if (a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5) {
+          hits.push(`${items[i].id} intersects ${items[j].id}`);
+        }
+      }
+    }
+    const today = document.querySelector("#focus-today")?.textContent ?? "";
+    if (!today.includes("2")) hits.push(`today count is hidden: ${today}`);
+    return hits;
   });
-  if (overlap) throw new Error(`toolbar overlap: ${overlap}`);
+
+  for (const width of [1280, 1024]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.waitForTimeout(50);
+    const hits = await toolbarHits();
+    if (hits.length) throw new Error(`toolbar overlap at ${width}px: ${hits.join("; ")}`);
+  }
+  await page.setViewportSize({ width: 1280, height: 800 });
 
   const todayLabel = await page.locator("#focus-today").textContent();
   if (todayLabel !== "Heute 2") throw new Error(`today count is ${todayLabel}`);
