@@ -26,6 +26,10 @@ export interface ViewState {
   panY: number;
   zoom: number;
   visibleIds?: Set<string> | undefined;
+  expanded?: ReadonlySet<string> | undefined;
+  focusMatches?: ReadonlySet<string> | undefined;
+  focusPath?: ReadonlySet<string> | undefined;
+  focusActive?: boolean | undefined;
 }
 
 function uiLang(): "de" | "en" {
@@ -77,10 +81,14 @@ export class MapView {
     const visible = view.visibleIds;
     const today = localDate();
 
+    const focusActive = Boolean(view.focusActive);
+    const matches = view.focusMatches;
+    const focusPath = view.focusPath;
     for (const edge of layout.edges) {
       if (visible && !visible.has(edge.from) && !visible.has(edge.to)) continue;
+      const onPath = Boolean(focusPath?.has(edge.to) || matches?.has(edge.to));
       const path = el("path", {
-        class: "edge",
+        class: ["edge", focusActive ? (onPath ? "focus-path" : "focus-dim") : ""].filter(Boolean).join(" "),
         d: edgePath(layout, edge, theme.edge),
       });
       this.edgeLayer.append(path);
@@ -89,14 +97,18 @@ export class MapView {
     const draw = (node: MapNode) => {
       const box = layout.nodes.get(node.id);
       if (!box) return;
+      const shown = !node.collapsed || Boolean(view.expanded?.has(node.id));
       if (visible && !visible.has(node.id)) {
-        if (!node.collapsed) {
+        if (shown) {
           for (const child of node.children) {
             if (layout.nodes.has(child.id)) draw(child);
           }
         }
         return;
       }
+      const matched = Boolean(matches?.has(node.id));
+      const onPath = Boolean(focusPath?.has(node.id));
+      const overdue = dueStatus(node, today) === "overdue";
       const group = el("g", {
         class: [
           "node",
@@ -104,8 +116,10 @@ export class MapView {
           isTodo(node) ? "todo" : "group",
           isDone(node) ? "done" : "",
           node.next ? "next" : "",
+          overdue ? "overdue" : "",
           view.selectedId === node.id ? "selected" : "",
           view.dropId === node.id ? "drop" : "",
+          focusActive ? (matched ? "focus-match" : onPath ? "focus-path" : "focus-dim") : "",
         ]
           .filter(Boolean)
           .join(" "),
@@ -260,7 +274,7 @@ export class MapView {
           "text-anchor": "start",
           "dominant-baseline": "middle",
         });
-        twisty.textContent = node.collapsed ? "+" : "−";
+        twisty.textContent = shown ? "−" : "+";
         group.append(twisty);
         const lang = uiLang();
         const hit = el("rect", {
@@ -270,18 +284,18 @@ export class MapView {
           width: "28",
           height: "28",
           role: "button",
-          "aria-label": node.collapsed
+          "aria-label": shown
             ? lang === "de"
-              ? "Zweig ausklappen"
-              : "Expand branch"
-            : lang === "de"
               ? "Zweig einklappen"
-              : "Collapse branch",
+              : "Collapse branch"
+            : lang === "de"
+              ? "Zweig ausklappen"
+              : "Expand branch",
         });
         group.append(hit);
       }
 
-      if (!node.collapsed) {
+      if (shown) {
         for (const child of node.children) {
           if (layout.nodes.has(child.id)) draw(child);
         }

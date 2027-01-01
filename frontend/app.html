@@ -40,10 +40,13 @@
             <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 4 13.5 7.5 10 11" /><path d="M13 7.5H6.8a3.3 3.3 0 1 0 0 6.6H9" /></svg>
           </button>
         </div>
-        <div class="toolbar-center segmented" role="group" aria-label="Due" data-en-label="Due" data-de-label="Fällig">
-          <button type="button" id="due-today" title="Heute: overdue and due today" data-en="Today" data-de="Heute">Today</button>
-          <button type="button" id="due-week" title="Diese Woche" data-en="Week" data-de="Woche">Week</button>
-          <button type="button" id="next-view" title="Nächste Schritte" data-en="Next" data-de="Schritte">Next</button>
+        <div class="toolbar-center">
+          <div class="segmented" id="focus-modes" role="radiogroup" aria-label="Focus" data-en-label="Focus" data-de-label="Fokus">
+            <button type="button" role="radio" id="focus-all" data-mode="all" aria-checked="true" title="Show the whole map" data-en-title="Show the whole map" data-de-title="Ganze Karte zeigen">All</button>
+            <button type="button" role="radio" id="focus-today" data-mode="today" aria-checked="false" title="Overdue and due today" data-en-title="Overdue and due today" data-de-title="Überfällig und heute fällig">Today</button>
+            <button type="button" role="radio" id="focus-week" data-mode="week" aria-checked="false" title="Overdue and due within 6 days" data-en-title="Overdue and due within 6 days" data-de-title="Überfällig und in den nächsten 6 Tagen fällig">Week</button>
+            <button type="button" role="radio" id="focus-next" data-mode="next" aria-checked="false" title="Tasks marked as the next action" data-en-title="Tasks marked as the next action" data-de-title="Als nächsten Schritt markierte Aufgaben">Next</button>
+          </div>
           <button type="button" id="review-view" title="Weekly review" data-en="Review" data-de="Rückblick">Review</button>
           <button type="button" id="inbox-view" title="Inbox" data-en="Inbox" data-de="Eingang">Inbox</button>
         </div>
@@ -57,6 +60,9 @@
               <button type="button" role="menuitem" id="hide-done" title="Hide completed branches" data-en="Hide done" data-de="Erledigte ausblenden">Hide done</button>
               <button type="button" role="menuitem" id="details-btn" title="Due date, priority, and note" data-en="Details" data-de="Details">Details</button>
               <button type="button" role="menuitem" id="fit-view" title="Fit map" data-en="Fit" data-de="Einpassen">Fit</button>
+              <button type="button" role="menuitem" id="due-today" title="Due today across maps" data-en="Today list" data-de="Heute-Liste">Today list</button>
+              <button type="button" role="menuitem" id="due-week" title="Due this week across maps" data-en="Week list" data-de="Wochenliste">Week list</button>
+              <button type="button" role="menuitem" id="next-view" title="Next actions across maps" data-en="Next actions" data-de="Nächste Schritte">Next actions</button>
             </div>
           </div>
           <div class="menu">
@@ -84,6 +90,7 @@
       </header>
       <main id="stage">
         <svg id="canvas" tabindex="0" aria-label="Mind map"></svg>
+        <p id="focus-empty" hidden></p>
         <div id="empty-state" hidden>
           <p id="empty-copy">Keine Karte geöffnet.</p>
           <button type="button" id="empty-new">Neue Karte</button>
@@ -307,6 +314,7 @@
             <div><dt>Double-click / Details</dt><dd>Text, due date, priority, and note</dd></div>
             <div><dt>?</dt><dd>This help</dd></div>
             <div><dt>+ / −</dt><dd>Collapse or expand</dd></div>
+            <div><dt>1–4</dt><dd>All, Today, Week, Next on the map</dd></div>
           </dl>
           <p>Map, View, Share, and Account open menus. Today and Week are in the middle. Undo and redo are the arrow icons.</p>
           <p lang="de">Karte, Ansicht, Teilen &amp; Export und Konto öffnen Menüs. Heute und Woche stehen in der Mitte.</p>

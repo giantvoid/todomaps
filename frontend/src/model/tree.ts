@@ -323,8 +323,12 @@ export function setRootSide(root: MapNode, nodeId: string, side: "left" | "right
   return true;
 }
 
-export function visibleChildren(node: MapNode, hideDone: boolean): MapNode[] {
-  if (node.collapsed) return [];
+export function visibleChildren(
+  node: MapNode,
+  hideDone: boolean,
+  expanded?: ReadonlySet<string>,
+): MapNode[] {
+  if (node.collapsed && !expanded?.has(node.id)) return [];
   if (!hideDone) return node.children;
   return node.children.filter((child) => !isDone(child));
 }
@@ -356,11 +360,12 @@ export function searchNodes(root: MapNode, query: string): MapNode[] {
 export function flattenVisible(
   root: MapNode,
   hideDone: boolean,
+  expanded?: ReadonlySet<string>,
 ): MapNode[] {
   const list: MapNode[] = [];
   const visit = (node: MapNode) => {
     list.push(node);
-    for (const child of visibleChildren(node, hideDone)) visit(child);
+    for (const child of visibleChildren(node, hideDone, expanded)) visit(child);
   };
   visit(root);
   return list;

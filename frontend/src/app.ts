@@ -37,6 +37,14 @@ import {
 } from "./model/due";
 import { collectNextActions, normalizeNext, setNextAction, suggestNextSibling } from "./model/next";
 import {
+  buildFocus,
+  focusHint,
+  readFocusMode,
+  writeFocusMode,
+  type FocusMode,
+  type FocusView,
+} from "./model/focus";
+import {
   assignInboxTask,
   captureTask,
   createInboxMap,
@@ -142,6 +150,11 @@ export class App {
   private selectedId: string | null = null;
   private dropId: string | null = null;
   private dropPlaceHint: DropPlace | null = null;
+  private focusMapId: string | null = null;
+  private focusMode: FocusMode = "all";
+  private focusHold = new Set<string>();
+  private focusView: FocusView | null = null;
+  private focusCamera: Camera | null = null;
   private camera: Camera = { panX: 0, panY: 0, zoom: 1 };
   private saveTimer = 0;
   private editing = false;
@@ -285,6 +298,10 @@ export class App {
     $("due-today").addEventListener("click", () => this.toggleDue("today"));
     $("due-week").addEventListener("click", () => this.toggleDue("week"));
     $("next-view").addEventListener("click", () => this.toggleNextActions(true));
+    for (const button of $("focus-modes").querySelectorAll<HTMLButtonElement>("[data-mode]")) {
+      button.addEventListener("click", () => this.setFocusMode(button.dataset.mode as FocusMode));
+    }
+    $("focus-modes").addEventListener("keydown", (event) => this.onFocusKey(event));
     $("review-view").addEventListener("click", () => this.openReview());
     $("inbox-view").addEventListener("click", () => void this.toggleInbox(Boolean($("inbox").hidden)));
     $("inbox-close").addEventListener("click", () => void this.toggleInbox(false));
@@ -533,14 +550,23 @@ export class App {
 
   private render(): void {
     if (!this.map) return;
+    if (this.focusMapId !== this.map.id) {
+      this.focusMapId = this.map.id;
+      this.focusMode = readFocusMode(this.map.id);
+      this.focusHold.clear();
+    }
     const theme = this.currentTheme();
     applyTheme(theme);
     if (assignMissingRootSides(this.map.root, (node) => measureNode(node, theme))) {
       this.scheduleSave();
     }
+    this.focusView = buildFocus(this.map, this.focusMode, localDate(), this.focusHold);
+    this.renderFocusBar();
+    document.documentElement.style.setProperty("--toolbar-h", `${$("toolbar").offsetHeight}px`);
     this.layout = layoutMap(this.map.root, {
       hideDone: this.map.hideDone,
       measure: (node) => measureNode(node, theme),
+      expanded: this.focusView.expand,
     });
     const canvas = $("canvas");
     const rect = canvas.getBoundingClientRect();
@@ -557,6 +583,10 @@ export class App {
       panY: this.camera.panY,
       zoom: this.camera.zoom,
       visibleIds: this.currentVisible(),
+      expanded: this.focusView.expand,
+      focusActive: this.focusMode !== "all" && this.focusView.matches.size > 0,
+      focusMatches: this.focusView.matches,
+      focusPath: this.focusView.path,
     });
     this.visibleStamp = visibleKey(this.currentVisible());
     if (this.editing) this.positionEditor();
@@ -780,9 +810,19 @@ export class App {
           y: this.camera.panY + before.y * this.camera.zoom,
         }
       : null;
-    this.snapshot();
-    toggleCollapsed(node);
-    this.touch();
+    const temporary =
+      this.focusMode !== "all" &&
+      node.collapsed &&
+      Boolean(this.focusView?.expand.has(node.id) || this.focusHold.has(node.id));
+    if (temporary) {
+      if (this.focusHold.has(node.id)) this.focusHold.delete(node.id);
+      else this.focusHold.add(node.id);
+      this.render();
+    } else {
+      this.snapshot();
+      toggleCollapsed(node);
+      this.touch();
+    }
     if (!screen) return;
     const after = this.layout?.nodes.get(node.id);
     if (!after) return;
@@ -859,6 +899,12 @@ export class App {
     const typingInField =
       target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement;
     if (this.editing) return;
+    if (!typingInField && !event.ctrlKey && !event.metaKey && !event.altKey && /^[1-4]$/.test(event.key)) {
+      event.preventDefault();
+      const modes: FocusMode[] = ["all", "today", "week", "next"];
+      this.setFocusMode(modes[Number(event.key) - 1]!);
+      return;
+    }
     if (!typingInField && event.key === "/" && !event.ctrlKey && !event.metaKey && !event.altKey) {
       event.preventDefault();
       this.openCapture();
@@ -987,8 +1033,9 @@ export class App {
     if (event.key === "+" || event.key === "=" || event.key === "-" || event.key === "_") {
       if (isGroup(node)) {
         event.preventDefault();
-        const collapse = (event.key === "-" || event.key === "_") && !node.collapsed;
-        const expand = (event.key === "+" || event.key === "=") && node.collapsed;
+        const shown = !node.collapsed || Boolean(this.focusView?.expand.has(node.id));
+        const collapse = (event.key === "-" || event.key === "_") && shown;
+        const expand = (event.key === "+" || event.key === "=") && !shown;
         if (collapse || expand) this.toggleGroup(node);
       }
       return;
@@ -1029,7 +1076,7 @@ export class App {
     if (!this.map || !this.selectedId || !this.layout) return;
     const current = this.layout.nodes.get(this.selectedId);
     if (!current) return;
-    const visible = flattenVisible(this.map.root, this.map.hideDone)
+    const visible = flattenVisible(this.map.root, this.map.hideDone, this.focusView?.expand)
       .map((node) => this.layout!.nodes.get(node.id))
       .filter((box): box is NonNullable<typeof box> => Boolean(box));
 
@@ -2034,6 +2081,113 @@ export class App {
       });
       list.append(item);
     }
+  }
+
+  private onFocusKey(event: KeyboardEvent): void {
+    if (event.key !== "ArrowRight" && event.key !== "ArrowLeft" && event.key !== "ArrowDown" && event.key !== "ArrowUp") {
+      return;
+    }
+    const buttons = [...$("focus-modes").querySelectorAll<HTMLButtonElement>("[data-mode]")];
+    const index = buttons.findIndex((button) => button === document.activeElement);
+    if (index < 0) return;
+    event.preventDefault();
+    const delta = event.key === "ArrowRight" || event.key === "ArrowDown" ? 1 : -1;
+    const next = buttons[(index + delta + buttons.length) % buttons.length];
+    if (!next) return;
+    next.focus();
+    this.setFocusMode(next.dataset.mode as FocusMode);
+  }
+
+  private setFocusMode(mode: FocusMode): void {
+    if (!this.map || mode === this.focusMode) {
+      this.renderFocusBar();
+      return;
+    }
+    const anchorId = this.selectedId ?? this.map.root.id;
+    const before = this.layout?.nodes.get(anchorId) ?? this.layout?.nodes.get(this.map.root.id);
+    const screen = before
+      ? {
+          x: this.camera.panX + before.x * this.camera.zoom,
+          y: this.camera.panY + before.y * this.camera.zoom,
+        }
+      : null;
+    if (this.focusMode === "all") this.focusCamera = { ...this.camera };
+    this.focusMode = mode;
+    this.focusHold.clear();
+    writeFocusMode(this.map.id, mode);
+    this.render();
+    if (mode === "all" && this.focusCamera) {
+      this.camera = { ...this.focusCamera };
+      this.focusCamera = null;
+      this.view.setTransform(this.camera.panX, this.camera.panY, this.camera.zoom);
+      this.refreshVisible();
+      return;
+    }
+    if (mode !== "all") {
+      this.revealFocus();
+      return;
+    }
+    if (!screen || !this.map) return;
+    const after = this.layout?.nodes.get(anchorId) ?? this.layout?.nodes.get(this.map.root.id);
+    if (!after) return;
+    this.camera.panX = screen.x - after.x * this.camera.zoom;
+    this.camera.panY = screen.y - after.y * this.camera.zoom;
+    this.view.setTransform(this.camera.panX, this.camera.panY, this.camera.zoom);
+    this.refreshVisible();
+  }
+
+  private revealFocus(): void {
+    if (!this.layout || !this.focusView || this.focusView.matches.size === 0) return;
+    const ids = new Set([...this.focusView.matches, ...this.focusView.path]);
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    for (const id of ids) {
+      const box = this.layout.nodes.get(id);
+      if (!box) continue;
+      minX = Math.min(minX, box.x - box.width / 2);
+      maxX = Math.max(maxX, box.x + box.width / 2);
+      minY = Math.min(minY, box.y - box.height / 2);
+      maxY = Math.max(maxY, box.y + box.height / 2);
+    }
+    if (!Number.isFinite(minX)) return;
+    const rect = $("canvas").getBoundingClientRect();
+    const pad = 48;
+    const width = Math.max(1, maxX - minX);
+    const height = Math.max(1, maxY - minY);
+    const fitZoom = Math.min((rect.width - pad * 2) / width, (rect.height - pad * 2) / height);
+    if (fitZoom < this.camera.zoom) this.camera.zoom = Math.max(0.35, fitZoom);
+    const cx = (minX + maxX) / 2;
+    const cy = (minY + maxY) / 2;
+    this.camera.panX = rect.width / 2 - cx * this.camera.zoom;
+    this.camera.panY = rect.height / 2 - cy * this.camera.zoom;
+    this.view.setTransform(this.camera.panX, this.camera.panY, this.camera.zoom);
+    this.refreshVisible();
+  }
+
+  private renderFocusBar(): void {
+    if (!this.focusView) return;
+    const lang = uiLang();
+    const labels = lang === "de"
+      ? { all: "Alle", today: "Heute", week: "Woche", next: "Nächste" }
+      : { all: "All", today: "Today", week: "Week", next: "Next" };
+    const counts = {
+      all: this.focusView.open,
+      today: this.focusView.todayCount,
+      week: this.focusView.weekCount,
+      next: this.focusView.nextCount,
+    };
+    for (const button of $("focus-modes").querySelectorAll<HTMLButtonElement>("[data-mode]")) {
+      const mode = button.dataset.mode as FocusMode;
+      button.textContent = `${labels[mode]} ${counts[mode]}`;
+      button.setAttribute("aria-checked", mode === this.focusMode ? "true" : "false");
+      button.tabIndex = mode === this.focusMode ? 0 : -1;
+    }
+    const empty = $("focus-empty");
+    const showEmpty = this.focusMode !== "all" && this.focusView.matches.size === 0;
+    empty.hidden = !showEmpty;
+    empty.textContent = showEmpty ? focusHint(this.focusMode, lang) : "";
   }
 
   private toggleDue(range: DueRange | null): void {

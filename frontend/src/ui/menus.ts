@@ -12,6 +12,10 @@ export function applyToolbarLanguage(root: ParentNode = document): void {
     const label = lang === "de" ? node.dataset.deLabel : node.dataset.enLabel;
     if (label) node.setAttribute("aria-label", label);
   }
+  for (const node of root.querySelectorAll<HTMLElement>("[data-en-title][data-de-title]")) {
+    const title = lang === "de" ? node.dataset.deTitle : node.dataset.enTitle;
+    if (title) node.setAttribute("title", title);
+  }
   const undo = root.querySelector("#undo-btn");
   const redo = root.querySelector("#redo-btn");
   if (undo) undo.setAttribute("aria-label", lang === "de" ? "Rückgängig" : "Undo");
