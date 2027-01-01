@@ -7,10 +7,13 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 import org.todomaps.auth.BearerTokenFilter;
+import org.todomaps.auth.SignedInHint;
+import org.todomaps.auth.SignedInHintFilter;
 import org.todomaps.auth.LinkingOAuth2UserService;
 import org.todomaps.auth.LinkingOidcUserService;
 import org.todomaps.auth.OAuthLoginSuccessHandler;
@@ -27,6 +30,7 @@ public class SecurityConfig {
             LinkingOidcUserService oidcUserService,
             OAuthLoginSuccessHandler successHandler,
             BearerTokenFilter bearerTokenFilter,
+            SignedInHint signedInHint,
             ObjectMapper objectMapper) throws Exception {
         CookieCsrfTokenRepository csrfRepository = CookieCsrfTokenRepository.withHttpOnlyFalse();
         csrfRepository.setCookieName("XSRF-TOKEN");
@@ -62,6 +66,7 @@ public class SecurityConfig {
                         .anyRequest()
                         .permitAll())
                 .addFilterBefore(bearerTokenFilter, UsernamePasswordAuthenticationFilter.class)
+                .addFilterAfter(new SignedInHintFilter(signedInHint), AnonymousAuthenticationFilter.class)
                 .oauth2Login(oauth -> oauth
                         .userInfoEndpoint(userInfo -> userInfo
                                 .userService(oauth2UserService)
@@ -71,8 +76,11 @@ public class SecurityConfig {
                         .logoutUrl("/api/auth/logout")
                         .invalidateHttpSession(true)
                         .clearAuthentication(true)
-                        .logoutSuccessHandler((request, response, authentication) -> response.setStatus(204))
-                        .deleteCookies("TODOMAPS_SESSION"))
+                        .logoutSuccessHandler((request, response, authentication) -> {
+                            signedInHint.clear(response);
+                            response.setStatus(204);
+                        })
+                        .deleteCookies("TODOMAPS_SESSION", "tm_signed_in"))
                 .httpBasic(AbstractHttpConfigurer::disable)
                 .formLogin(AbstractHttpConfigurer::disable)
                 .exceptionHandling(ex -> ex

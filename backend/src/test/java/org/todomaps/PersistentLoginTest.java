@@ -84,6 +84,10 @@ class PersistentLoginTest {
         assertEquals(302, login.statusCode());
 
         String sessionCookie = sessionSetCookie(login);
+        String hintCookie = hintSetCookie(login);
+        assertTrue(hintCookie.startsWith("tm_signed_in=1"), hintCookie);
+        assertFalse(hintCookie.toLowerCase(Locale.ROOT).contains("httponly"), hintCookie);
+        assertTrue(hintCookie.contains("Max-Age=" + THIRTY_DAYS), hintCookie);
         assertTrue(sessionCookie.toLowerCase(Locale.ROOT).contains("httponly"), sessionCookie);
         assertTrue(sessionCookie.toLowerCase(Locale.ROOT).contains("secure"), sessionCookie);
         assertTrue(sessionCookie.toLowerCase(Locale.ROOT).contains("samesite=lax"), sessionCookie);
@@ -128,6 +132,7 @@ class PersistentLoginTest {
                         .build(),
                 HttpResponse.BodyHandlers.ofString());
         assertEquals(204, logout.statusCode());
+        assertTrue(clearedHint(logout), logout.headers().allValues("set-cookie").toString());
 
         Integer remaining = jdbc.queryForObject(
                 "select count(*) from spring_session where principal_name = ?",
@@ -149,6 +154,27 @@ class PersistentLoginTest {
 
     private String url(String path) {
         return "http://127.0.0.1:" + port + path;
+    }
+
+    private static String hintSetCookie(HttpResponse<?> response) {
+        for (String cookie : response.headers().allValues("set-cookie")) {
+            if (cookie.regionMatches(true, 0, "tm_signed_in=", 0, "tm_signed_in=".length())
+                    && !cookie.toLowerCase(Locale.ROOT).contains("max-age=0")) {
+                return cookie;
+            }
+        }
+        throw new AssertionError(response.headers().allValues("set-cookie").toString());
+    }
+
+    private static boolean clearedHint(HttpResponse<?> response) {
+        for (String cookie : response.headers().allValues("set-cookie")) {
+            String lower = cookie.toLowerCase(Locale.ROOT);
+            if (cookie.regionMatches(true, 0, "tm_signed_in=", 0, "tm_signed_in=".length())
+                    && (lower.contains("max-age=0") || lower.contains("expires=thu, 01 jan 1970"))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static String sessionSetCookie(HttpResponse<?> response) {

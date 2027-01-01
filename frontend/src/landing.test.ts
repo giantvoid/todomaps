@@ -47,8 +47,21 @@ describe("landing pages", () => {
       expect(html).not.toMatch(/google-analytics|googletagmanager|fonts\.googleapis|cdn\./i);
       expect(html).toContain(`href="https://github.com/giantvoid/todomaps">${entry.source}</a>`);
       expect(html.replaceAll("https://github.com/giantvoid/todomaps", "")).not.toMatch(/https?:\/\/(?!todomaps\.org)/);
+      expect(html).toContain('<script src="/landing-session.js"></script>');
+      expect(html.indexOf("/landing-session.js")).toBeLessThan(html.indexOf("</head>"));
     });
   }
+
+  it("sends signed-in visitors to the app unless the landing page is requested", () => {
+    const script = readFileSync(resolve("public/landing-session.js"), "utf8");
+    expect(script).toContain('has("home")');
+    expect(script).toContain("tm_signed_in=1");
+    expect(script).toContain('location.replace("/app")');
+    expect(script).toContain('fetch("/api/me"');
+    expect(script).not.toMatch(/https?:\/\//);
+    const app = readFileSync(resolve("app.html"), "utf8");
+    expect(app).toContain('href="/?home">Home</a>');
+  });
 
   it("ships AVIF and WebP screenshots for light, dark, and mobile", () => {
     for (const lang of ["de", "en"]) {

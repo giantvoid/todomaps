@@ -25,7 +25,14 @@ export class SyncConflict extends Error {
 }
 
 export async function loadSession(): Promise<MeResponse | null> {
-  return fetchMe();
+  const me = await fetchMe();
+  if (me && !me.authenticated) clearSignedInHint();
+  return me;
+}
+
+function clearSignedInHint(): void {
+  const secure = location.protocol === "https:" ? "; Secure" : "";
+  document.cookie = `tm_signed_in=; Max-Age=0; Path=/; SameSite=Lax${secure}`;
 }
 
 export async function sendMagicLink(email: string): Promise<void> {
