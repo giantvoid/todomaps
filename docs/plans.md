@@ -51,6 +51,8 @@ The catalog lives in `PlanCatalog`. These values apply only when gating is on.
 
 Checks go through `EntitlementService`. Turning gating on is the config switch. Changing which flags are premium is a catalog edit.
 
+The calendar feed is registered as `ics_feed`. While gating is off, every signed-in account can create one. The feed itself is `GET /api/cal/<token>.ics`. That secret URL does not use a sign-in cookie.
+
 Map creation, outline import, account import, and restoring a trashed map call `requireMapSlot`. The limit counts maps that are not in the trash.
 
 ## API

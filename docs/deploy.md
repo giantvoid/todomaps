@@ -15,7 +15,7 @@ Do not reinstall nginx or certbot, and do not request a new certificate while th
 | `/etc/todomaps/todomaps.env` | Runtime config, mode `640`, owned by `root:todomaps` |
 | `todomaps` systemd unit | Runs the jar as user `todomaps`, bound to `127.0.0.1:8080` |
 
-nginx keeps TLS and proxies `/api/`, `/oauth2/`, `/login/`, and `/mcp` to the backend. `/p/` is the frontend single-page app.
+nginx keeps TLS and proxies `/api/`, `/oauth2/`, `/login/`, and `/mcp` to the backend. `/p/` is the frontend single-page app. The calendar feed is `GET /api/cal/<token>.ics`, so the existing `/api/` proxy serves it.
 
 ## Find the existing site
 

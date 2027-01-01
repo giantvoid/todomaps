@@ -16,7 +16,11 @@ public record RateLimitProperties(
         int tokenAuthFailLimit,
         Duration tokenAuthFailWindow,
         int mcpLimit,
-        Duration mcpWindow) {
+        Duration mcpWindow,
+        int calendarCreateLimit,
+        Duration calendarCreateWindow,
+        int calendarFetchLimit,
+        Duration calendarFetchWindow) {
 
     public RateLimitProperties {
         if (magicEmailLimit <= 0) magicEmailLimit = 3;
@@ -31,5 +35,9 @@ public record RateLimitProperties(
         if (tokenAuthFailWindow == null) tokenAuthFailWindow = Duration.ofMinutes(15);
         if (mcpLimit <= 0) mcpLimit = 120;
         if (mcpWindow == null) mcpWindow = Duration.ofMinutes(1);
+        if (calendarCreateLimit <= 0) calendarCreateLimit = 10;
+        if (calendarCreateWindow == null) calendarCreateWindow = Duration.ofHours(1);
+        if (calendarFetchLimit <= 0) calendarFetchLimit = 60;
+        if (calendarFetchWindow == null) calendarFetchWindow = Duration.ofMinutes(1);
     }
 }

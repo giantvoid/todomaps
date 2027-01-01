@@ -84,6 +84,10 @@ todomaps:
     token-auth-fail-window: 15m
     mcp-limit: 120
     mcp-window: 1m
+    calendar-create-limit: 10
+    calendar-create-window: 1h
+    calendar-fetch-limit: 60
+    calendar-fetch-window: 1m
 
 springdoc:
   api-docs:
