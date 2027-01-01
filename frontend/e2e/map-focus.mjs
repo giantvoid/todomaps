@@ -96,6 +96,15 @@ try {
     return selected instanceof HTMLSelectElement && selected.selectedOptions[0]?.textContent === "Focus map";
   }, null, { timeout: 10000 });
 
+  const overlap = await page.evaluate(() => {
+    const inbox = document.querySelector("#inbox-view")?.getBoundingClientRect();
+    const view = document.querySelector("#view-menu-btn")?.getBoundingClientRect();
+    if (!inbox || !view) return "missing toolbar buttons";
+    if (inbox.right > view.left + 0.5) return `inbox ends at ${inbox.right}, view starts at ${view.left}`;
+    return "";
+  });
+  if (overlap) throw new Error(`toolbar overlap: ${overlap}`);
+
   const todayLabel = await page.locator("#focus-today").textContent();
   if (todayLabel !== "Heute 2") throw new Error(`today count is ${todayLabel}`);
   const weekLabel = await page.locator("#focus-week").textContent();

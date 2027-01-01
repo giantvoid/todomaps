@@ -791,7 +791,7 @@ body.public-map #details, body.public-map #due, body.public-map #next-actions, b
   #details { top: auto; bottom: calc(64px + env(safe-area-inset-bottom)); right: 8px; left: 8px; width: auto; }
 }
 
-@media (max-width: 1100px) and (min-width: 821px) {
+@media (max-width: 1360px) and (min-width: 821px) {
   .brand { display: none; }
   #map-select { width: 128px; }
 }
