@@ -142,6 +142,8 @@ try {
   if (starter.nodes < 2) throw new Error("fresh visitor canvas is blank");
   if (!starter.emptyHidden) throw new Error("fresh visitor saw the empty state");
   if (!starter.german) throw new Error("fresh German visitor did not get the German example map");
+  const source = await fresh.locator('#app-footer a[href="https://github.com/giantvoid/todomaps"]').textContent();
+  if (source !== "Quellcode") throw new Error(`fresh German visitor source link is ${source}`);
   await fresh.keyboard.press("Control+F");
   await fresh.waitForSelector("#search:not([hidden])", { timeout: 3000 });
   await fresh.keyboard.press("Escape");

@@ -601,7 +601,8 @@ body.public-map #details, body.public-map #due { display: none !important; }
   #toolbar .segmented button { flex: 1; min-width: 0; }
   .menu-panel { max-width: calc(100vw - 20px); }
   #hint { display: none; }
-  #app-footer { display: none; }
+  #app-footer { bottom: calc(64px + env(safe-area-inset-bottom)); }
+  #app-footer a:not([href^="https://github.com/giantvoid/todomaps"]) { display: none; }
   .brand { display: none; }
   #touch-bar { display: flex; }
   #node-editor { font-size: 16px; }
