@@ -14,6 +14,11 @@ import org.todomaps.account.UserAccount;
 public class SessionLogin {
 
     private final SecurityContextRepository repository = new HttpSessionSecurityContextRepository();
+    private final SignedInHint signedInHint;
+
+    public SessionLogin(SignedInHint signedInHint) {
+        this.signedInHint = signedInHint;
+    }
 
     public void login(UserAccount user, HttpServletRequest request, HttpServletResponse response) {
         TodomapsPrincipal principal = new TodomapsPrincipal(user.getId(), user.getEmail());
@@ -23,5 +28,6 @@ public class SessionLogin {
         context.setAuthentication(authentication);
         SecurityContextHolder.setContext(context);
         repository.saveContext(context, request, response);
+        signedInHint.write(response);
     }
 }

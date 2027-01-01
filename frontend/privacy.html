@@ -43,7 +43,7 @@
 
       <h2>4. Sign-in and account</h2>
       <p>An account is optional. Sign-in uses an email link, Google, or GitHub. The email address and the identifiers needed for sign-in are stored. todomaps does not create a password.</p>
-      <p>After sign-in the server sets the session cookie <code>TODOMAPS_SESSION</code> and the cookie <code>XSRF-TOKEN</code> to protect against cross-site form posts. <code>TODOMAPS_SESSION</code> is HttpOnly, SameSite=Lax, and Secure in production. It lasts up to 30 days and is renewed while you keep using the site. The session is stored in the database so sign-in survives a server restart. Signing out deletes the session on the server. Both cookies are required for sign-in. The legal basis is Art. 6(1)(b) GDPR.</p>
+      <p>After sign-in the server sets the session cookie <code>TODOMAPS_SESSION</code>, the cookie <code>XSRF-TOKEN</code> to protect against cross-site form posts, and the hint cookie <code>tm_signed_in</code>. <code>TODOMAPS_SESSION</code> is HttpOnly, SameSite=Lax, and Secure in production. It lasts up to 30 days and is renewed while you keep using the site. <code>tm_signed_in</code> holds only the value 1, is not HttpOnly, and uses the same lifetime, so the landing page can send a signed-in visitor into the app without a visible stop. The session is stored in the database so sign-in survives a server restart. Signing out deletes the session on the server and removes the cookies. <code>TODOMAPS_SESSION</code> and <code>XSRF-TOKEN</code> are required for sign-in. The legal basis is Art. 6(1)(b) GDPR.</p>
       <p>Google and GitHub also apply their own privacy notices. todomaps receives the email address and a provider identifier that you allow them to share.</p>
 
       <h2>5. Email delivery</h2>

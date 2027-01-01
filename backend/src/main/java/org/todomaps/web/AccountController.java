@@ -1,6 +1,7 @@
 package org.todomaps.web;
 
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -14,6 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.todomaps.account.AccountService;
 import org.todomaps.account.LoginIdentityRepository;
 import org.todomaps.auth.CurrentUser;
+import org.todomaps.auth.SignedInHint;
 import org.todomaps.map.MapDtos;
 import org.todomaps.map.MapService;
 import org.todomaps.token.ApiTokenService;
@@ -27,18 +29,21 @@ public class AccountController {
     private final MapService maps;
     private final LoginIdentityRepository identities;
     private final ApiTokenService tokens;
+    private final SignedInHint signedInHint;
 
     public AccountController(
             CurrentUser currentUser,
             AccountService accounts,
             MapService maps,
             LoginIdentityRepository identities,
-            ApiTokenService tokens) {
+            ApiTokenService tokens,
+            SignedInHint signedInHint) {
         this.currentUser = currentUser;
         this.accounts = accounts;
         this.maps = maps;
         this.identities = identities;
         this.tokens = tokens;
+        this.signedInHint = signedInHint;
     }
 
     @GetMapping("/export")
@@ -60,7 +65,7 @@ public class AccountController {
 
     @DeleteMapping
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void delete(HttpServletRequest request) {
+    public void delete(HttpServletRequest request, HttpServletResponse response) {
         var user = currentUser.require();
         accounts.delete(user.getId());
         SecurityContextHolder.clearContext();
@@ -68,5 +73,6 @@ public class AccountController {
         if (session != null) {
             session.invalidate();
         }
+        signedInHint.clear(response);
     }
 }

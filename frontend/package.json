@@ -9,7 +9,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "test:e2e": "node e2e/public-map.mjs && node e2e/due-badge.mjs",
+    "test:e2e": "node e2e/public-map.mjs && node e2e/due-badge.mjs && node e2e/landing-session.mjs",
     "test:watch": "vitest"
   },
   "devDependencies": {

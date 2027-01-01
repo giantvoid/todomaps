@@ -75,6 +75,13 @@ class ProdSessionCookieTest {
 
         String loginCookie = sessionSetCookie(login);
         assertSessionCookie(loginCookie);
+        String hintCookie = hintSetCookie(login);
+        String hintLower = hintCookie.toLowerCase(Locale.ROOT);
+        assertTrue(hintCookie.startsWith("tm_signed_in=1"), hintCookie);
+        assertFalse(hintLower.contains("httponly"), hintCookie);
+        assertTrue(hintLower.contains("secure"), hintCookie);
+        assertTrue(hintLower.contains("samesite=lax"), hintCookie);
+        assertTrue(hintCookie.contains("Max-Age=" + THIRTY_DAYS), hintCookie);
 
         String session = cookieValue(login, "TODOMAPS_SESSION");
         assertNotNull(session);
@@ -103,6 +110,16 @@ class ProdSessionCookieTest {
 
     private String url(String path) {
         return "http://127.0.0.1:" + port + path;
+    }
+
+    private static String hintSetCookie(HttpResponse<?> response) {
+        for (String cookie : response.headers().allValues("set-cookie")) {
+            if (cookie.regionMatches(true, 0, "tm_signed_in=", 0, "tm_signed_in=".length())
+                    && !cookie.toLowerCase(Locale.ROOT).contains("max-age=0")) {
+                return cookie;
+            }
+        }
+        throw new AssertionError(response.headers().allValues("set-cookie").toString());
     }
 
     private static String sessionSetCookie(HttpResponse<?> response) {
