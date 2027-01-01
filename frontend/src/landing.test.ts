@@ -8,6 +8,7 @@ const pages = [
     lang: "de",
     cta: "Kostenlos starten",
     mcp: "Mit KI-Assistenten nutzen (MCP)",
+    source: "Quellcode",
     shot: "app-light-de",
   },
   {
@@ -15,6 +16,7 @@ const pages = [
     lang: "en",
     cta: "Start for free",
     mcp: "Use it with an AI assistant (MCP)",
+    source: "Source code",
     shot: "app-light-en",
   },
 ] as const;
@@ -43,7 +45,8 @@ describe("landing pages", () => {
       expect(html).toContain('height="1688"');
       expect(html).not.toMatch(/€|\$\d|price|Preis/i);
       expect(html).not.toMatch(/google-analytics|googletagmanager|fonts\.googleapis|cdn\./i);
-      expect(html).not.toMatch(/https?:\/\/(?!todomaps\.org)/);
+      expect(html).toContain(`href="https://github.com/giantvoid/todomaps">${entry.source}</a>`);
+      expect(html.replaceAll("https://github.com/giantvoid/todomaps", "")).not.toMatch(/https?:\/\/(?!todomaps\.org)/);
     });
   }
 

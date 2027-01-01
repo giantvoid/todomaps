@@ -1,5 +1,7 @@
 # todomaps
 
+![License: AGPL-3.0-only](docs/license-badge.svg)
+
 Mind maps as to-do lists. Fast, keyboard-first, local-first.
 
 Live: [https://todomaps.org](https://todomaps.org)
@@ -73,4 +75,8 @@ See [docs/deploy.md](docs/deploy.md). Daily database backups are in [docs/backup
 
 ## License
 
-To be decided.
+Copyright (C) 2026-2027 Andriy Makarevych
+
+todomaps is licensed under the GNU Affero General Public License v3.0 only (`AGPL-3.0-only`). See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+
+Source code: [https://github.com/giantvoid/todomaps](https://github.com/giantvoid/todomaps)
