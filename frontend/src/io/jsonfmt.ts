@@ -27,6 +27,7 @@ function reviveNode(raw: unknown): MapNode {
   applyNodeMeta(node, obj);
   applyNext(node, obj.next);
   if (typeof obj.touchedAt === "string") node.touchedAt = obj.touchedAt;
+  if (obj.inbox === true) node.inbox = true;
   if (obj.side === "left" || obj.side === "right") node.side = obj.side;
   return node;
 }

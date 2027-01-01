@@ -21,6 +21,7 @@ export interface MapNode {
   side?: "left" | "right";
   next?: true;
   touchedAt?: string;
+  inbox?: true;
 }
 
 export interface MindMap {

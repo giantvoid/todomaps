@@ -321,6 +321,18 @@ public class McpTools {
                                 List.of()),
                         this::listNextActions),
                 spec(
+                        "capture",
+                        "Add a task to the user's Inbox. Creates the Inbox map on first use. "
+                                + "text is required. due is optional YYYY-MM-DD. "
+                                + "Returns {mapId, nodeId, text, due}. due is null when omitted. "
+                                + "Example: {\"text\":\"Etengo anrufen\",\"due\":\"2027-01-15\"}.",
+                        schema(
+                                Map.of(
+                                        "text", prop("string", "Task text, 1 to 200 characters."),
+                                        "due", prop("string", "Optional due date as YYYY-MM-DD.")),
+                                List.of("text")),
+                        this::capture),
+                spec(
                         "unpublish_map",
                         "Retract a published map so its public URL stops working. Bumps the map version when a link was active. "
                                 + "Returns {unpublished:true}. Example: {\"mapId\":\"11111111-1111-1111-1111-111111111111\"}.",
@@ -648,6 +660,15 @@ public class McpTools {
         String raw = optionalText(args, "mapId");
         UUID mapId = raw == null ? null : parseMapId(raw);
         return text(Map.of("actions", maps.listNextActions(user, mapId)));
+    }
+
+    private CallToolResult capture(UserAccount user, Map<String, Object> args) {
+        String text = textArg(args, "text");
+        String due = optionalText(args, "due");
+        if (due != null) {
+            due = dateArg(due, "due");
+        }
+        return text(maps.capture(user, text, due));
     }
 
     private CallToolResult listOpenTasks(UserAccount user, Map<String, Object> args) {

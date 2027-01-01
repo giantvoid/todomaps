@@ -154,6 +154,9 @@ html, body, #app, #stage {
 #review input,
 #review-close,
 #review-reminder button,
+#inbox button,
+#inbox input,
+#capture input,
 #trash-close,
 #details button,
 #account-close,
@@ -381,7 +384,7 @@ body.public-map #touch-bar { display: none !important; }
   padding-top: 72px;
 }
 
-#search[hidden], #due[hidden], #next-actions[hidden], #review[hidden], #review-reminder[hidden], #review-stale[hidden], #review-done[hidden], #review-delete[hidden], #review-postpone[hidden], #review-step[hidden], #review-next-label[hidden], #next-hint[hidden], #trash[hidden], #new-map[hidden], #details[hidden], #help[hidden], #account[hidden], #publish[hidden], #conflict[hidden], #node-editor[hidden], #public-bar[hidden], #publish-url[hidden], #token-secret[hidden], #calendar-secret[hidden], #calendar-copy[hidden], #calendar-webcal[hidden], #calendar-revoke[hidden], #empty-state[hidden], #node-menu[hidden] { display: none !important; }
+#search[hidden], #due[hidden], #next-actions[hidden], #review[hidden], #review-reminder[hidden], #review-stale[hidden], #review-done[hidden], #review-delete[hidden], #review-postpone[hidden], #review-step[hidden], #review-next-label[hidden], #next-hint[hidden], #trash[hidden], #new-map[hidden], #details[hidden], #help[hidden], #account[hidden], #publish[hidden], #conflict[hidden], #node-editor[hidden], #public-bar[hidden], #publish-url[hidden], #token-secret[hidden], #calendar-secret[hidden], #calendar-copy[hidden], #calendar-webcal[hidden], #calendar-revoke[hidden], #empty-state[hidden], #node-menu[hidden], #capture[hidden], #inbox[hidden], #inbox-file[hidden], #inbox-suggest[hidden], #inbox-suggest-use[hidden] { display: none !important; }
 
 #empty-state {
   position: absolute;
@@ -684,7 +687,46 @@ html[data-theme="cyberpunk"] .node.selected .node-bg {
 }
 #trash-list .due-meta { display: block; color: var(--muted); font-size: 12px; }
 #due-results .due-meta { display: block; color: var(--muted); font-size: 12px; }
-body.public-map #details, body.public-map #due, body.public-map #next-actions, body.public-map #next-hint, body.public-map #review, body.public-map #review-reminder, body.public-map #review-view { display: none !important; }
+#capture {
+  position: absolute;
+  top: 64px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 12;
+  width: min(420px, calc(100% - 24px));
+}
+#capture input { width: 100%; }
+#inbox {
+  position: absolute;
+  top: 56px;
+  right: 12px;
+  z-index: 11;
+  width: min(320px, calc(100% - 24px));
+  max-height: calc(100% - 96px);
+  overflow: auto;
+  background: var(--bg-elev);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 12px;
+}
+#inbox h2 { margin: 0 0 8px; font-size: 16px; }
+#inbox-list, #inbox-branches { list-style: none; margin: 0; padding: 0; }
+#inbox-list li, #inbox-branches li {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+}
+#inbox-list li { cursor: grab; }
+#inbox-list .inbox-task { display: flex; flex-wrap: wrap; gap: 4px 8px; min-width: 0; }
+#inbox-list .inbox-due { color: var(--muted); white-space: nowrap; }
+#inbox-branches button { width: 100%; text-align: left; }
+#inbox-search { width: 100%; margin: 8px 0; }
+#inbox-suggest { margin: 8px 0 4px; color: var(--muted); }
+body.public-map #details, body.public-map #due, body.public-map #next-actions, body.public-map #next-hint, body.public-map #review, body.public-map #review-reminder, body.public-map #review-view, body.public-map #inbox, body.public-map #inbox-view, body.public-map #capture { display: none !important; }
 
 @media (max-width: 820px), (pointer: coarse) {
   #toolbar {

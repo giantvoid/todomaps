@@ -19,6 +19,7 @@ export function createNode(text = "", partial: Partial<MapNode> = {}): MapNode {
   applyNodeMeta(node, partial);
   applyNext(node, partial.next);
   copyTouchedAt(node, partial.touchedAt);
+  if (partial.inbox === true) node.inbox = true;
   if (partial.side === "left" || partial.side === "right") node.side = partial.side;
   return node;
 }
@@ -116,6 +117,7 @@ export function cloneNode(node: MapNode): MapNode {
   applyNodeMeta(copy, node);
   applyNext(copy, node.next);
   copyTouchedAt(copy, node.touchedAt);
+  if (node.inbox === true) copy.inbox = true;
   if (node.side === "left" || node.side === "right") copy.side = node.side;
   return copy;
 }

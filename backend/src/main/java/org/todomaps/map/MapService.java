@@ -117,6 +117,71 @@ public class MapService {
     }
 
     @Transactional
+    public java.util.Map<String, Object> capture(UserAccount user, String text, String due) {
+        entitlements.require(user, Feature.SYNC);
+        String trimmed = text == null ? "" : text.trim();
+        if (trimmed.isEmpty() || trimmed.length() > 200) {
+            throw new InvalidMapException("text must be 1 to 200 characters");
+        }
+        String dueDate = due == null || due.isBlank() ? null : NodeFields.requireDate(due.trim());
+        MapDocument inbox = findInbox(user);
+        Instant now = Instant.now();
+        if (inbox == null) {
+            java.util.Map<String, Object> root = new java.util.LinkedHashMap<>();
+            root.put("id", "root");
+            root.put("text", "Inbox");
+            root.put("done", false);
+            root.put("collapsed", false);
+            root.put("inbox", true);
+            root.put("children", new java.util.ArrayList<>());
+            inbox = maps.save(new MapDocument(
+                    UUID.randomUUID(),
+                    user.getId(),
+                    "Inbox",
+                    "light",
+                    false,
+                    1,
+                    writeRoot(root),
+                    now,
+                    now));
+        }
+        @SuppressWarnings("unchecked")
+        java.util.Map<String, Object> root = objectMapper.convertValue(readRoot(inbox.getDocument()), java.util.Map.class);
+        root.put("inbox", true);
+        @SuppressWarnings("unchecked")
+        java.util.List<java.util.Map<String, Object>> children =
+                (java.util.List<java.util.Map<String, Object>>) root.computeIfAbsent("children", key -> new java.util.ArrayList<>());
+        java.util.Map<String, Object> task = new java.util.LinkedHashMap<>();
+        String nodeId = UUID.randomUUID().toString();
+        task.put("id", nodeId);
+        task.put("text", trimmed);
+        task.put("done", false);
+        task.put("collapsed", false);
+        task.put("children", new java.util.ArrayList<>());
+        if (dueDate != null) {
+            task.put("due", dueDate);
+        }
+        children.add(task);
+        inbox.replace("Inbox", inbox.getTheme(), inbox.isHideDone(), writeRoot(root), now);
+        java.util.Map<String, Object> result = new java.util.LinkedHashMap<>();
+        result.put("mapId", inbox.getId().toString());
+        result.put("nodeId", nodeId);
+        result.put("text", trimmed);
+        result.put("due", dueDate);
+        return result;
+    }
+
+    private MapDocument findInbox(UserAccount user) {
+        for (MapDocument map : maps.findByUserIdAndDeletedAtIsNullOrderByUpdatedAtDesc(user.getId())) {
+            JsonNode root = readRoot(map.getDocument());
+            if (root.path("inbox").asBoolean(false)) {
+                return map;
+            }
+        }
+        return null;
+    }
+
+    @Transactional
     public MapDtos.MapResponse create(UserAccount user, MapDtos.MapWriteRequest request) {
         entitlements.require(user, Feature.SYNC);
         entitlements.requireMapSlot(user, maps.countByUserIdAndDeletedAtIsNull(user.getId()));

@@ -91,6 +91,14 @@ public final class NodeFields {
                 throw new InvalidMapException("touchedAt must be an ISO-8601 instant");
             }
         }
+        Object inbox = node.get("inbox");
+        if (inbox == null || Boolean.FALSE.equals(inbox) || "false".equals(String.valueOf(inbox))) {
+            node.remove("inbox");
+        } else if (Boolean.TRUE.equals(inbox) || "true".equals(String.valueOf(inbox))) {
+            node.put("inbox", true);
+        } else {
+            throw new InvalidMapException("inbox must be true or false");
+        }
         String side = text(node.get("side"));
         if (side == null) {
             node.remove("side");

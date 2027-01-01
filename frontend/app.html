@@ -45,6 +45,7 @@
           <button type="button" id="due-week" title="Diese Woche" data-en="Week" data-de="Woche">Week</button>
           <button type="button" id="next-view" title="Nächste Schritte" data-en="Next" data-de="Schritte">Next</button>
           <button type="button" id="review-view" title="Weekly review" data-en="Review" data-de="Rückblick">Review</button>
+          <button type="button" id="inbox-view" title="Inbox" data-en="Inbox" data-de="Eingang">Inbox</button>
         </div>
         <div class="toolbar-right">
           <div class="menu">
@@ -174,6 +175,22 @@
           <button type="button" id="review-close">Close</button>
         </div>
       </div>
+      <div id="capture" hidden>
+        <input id="capture-input" type="text" maxlength="200" autocomplete="off" spellcheck="false" />
+      </div>
+      <aside id="inbox" hidden>
+        <h2 id="inbox-title">Inbox</h2>
+        <p id="inbox-empty">Inbox is empty.</p>
+        <ul id="inbox-list"></ul>
+        <div id="inbox-file" hidden>
+          <p id="inbox-suggest" hidden></p>
+          <button type="button" id="inbox-suggest-use" hidden></button>
+          <label class="sr-only" for="inbox-search">Branch</label>
+          <input id="inbox-search" type="search" />
+          <ul id="inbox-branches"></ul>
+        </div>
+        <button type="button" id="inbox-close">Close</button>
+      </aside>
       <div id="review-reminder" hidden>
         <p id="review-reminder-text"></p>
         <button type="button" id="review-reminder-start">Start review</button>
