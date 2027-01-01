@@ -7,6 +7,7 @@ const fixedNow = "2026-12-31T12:00:00.000Z";
 const today = "2026-12-31";
 const soon = "2027-01-02";
 const overdue = "2026-12-26";
+const themes = ["light", "dark", "ascii-light", "ascii-dark", "concrete", "cyberpunk"];
 
 function waitForServer(url, timeoutMs) {
   const started = Date.now();
@@ -46,6 +47,39 @@ async function stubBackend(page) {
   });
 }
 
+async function selectedTitle(page) {
+  return page.evaluate(() => {
+    const selected = document.querySelector("#map-select");
+    return selected instanceof HTMLSelectElement ? selected.selectedOptions[0]?.textContent ?? "" : "";
+  });
+}
+
+async function waitForDueMap(page, theme) {
+  try {
+    await page.waitForFunction((expectedTheme) => {
+      const selected = document.querySelector("#map-select");
+      const title = selected instanceof HTMLSelectElement ? selected.selectedOptions[0]?.textContent : "";
+      return (
+        title === "Due layout" &&
+        document.documentElement.dataset.theme === expectedTheme &&
+        document.querySelectorAll("#canvas .due").length >= 6
+      );
+    }, theme, { timeout: 10000 });
+  } catch (error) {
+    const state = await page.evaluate(() => {
+      const selected = document.querySelector("#map-select");
+      return {
+        title: selected instanceof HTMLSelectElement ? selected.selectedOptions[0]?.textContent ?? "" : "",
+        theme: document.documentElement.dataset.theme ?? "",
+        badges: [...document.querySelectorAll("#canvas .due")].map((node) => node.textContent),
+        nodes: document.querySelectorAll("#canvas .node").length,
+        today: new Date().toISOString(),
+      };
+    });
+    throw new Error(`${theme}: due badges did not appear: ${JSON.stringify(state)}`, { cause: error });
+  }
+}
+
 const preview = spawn(
   "npx",
   ["vite", "preview", "--host", "127.0.0.1", "--port", String(port), "--strictPort"],
@@ -73,7 +107,6 @@ try {
   await page.waitForSelector("#canvas.ready", { timeout: 10000 });
 
   const map = {
-    id: "due-layout",
     title: "Due layout",
     theme: "light",
     hideDone: false,
@@ -95,52 +128,24 @@ try {
     },
   };
 
-  async function openMap(theme) {
-    const stored = { ...map, theme };
-    await page.evaluate(async (next) => {
-      await new Promise((resolve, reject) => {
-        const open = indexedDB.open("todomaps", 2);
-        open.onupgradeneeded = () => {
-          const db = open.result;
-          if (!db.objectStoreNames.contains("maps")) db.createObjectStore("maps", { keyPath: "id" });
-          if (!db.objectStoreNames.contains("meta")) db.createObjectStore("meta");
-          if (!db.objectStoreNames.contains("trash")) db.createObjectStore("trash", { keyPath: "id" });
-        };
-        open.onsuccess = () => {
-          const db = open.result;
-          const tx = db.transaction(["maps", "meta"], "readwrite");
-          tx.objectStore("maps").put(next);
-          tx.objectStore("meta").put({ activeMapId: next.id, migratedPoc: true }, "state");
-          tx.oncomplete = () => resolve();
-          tx.onerror = () => reject(tx.error);
-        };
-        open.onerror = () => reject(open.error);
-      });
-    }, stored);
-    await page.reload({ waitUntil: "domcontentloaded" });
-    await page.waitForSelector("#canvas.ready", { timeout: 10000 });
-    try {
-      await page.waitForFunction(() => {
-        const selected = document.querySelector("#map-select");
-        const title = selected instanceof HTMLSelectElement ? selected.selectedOptions[0]?.textContent : "";
-        return title === "Due layout" && document.querySelectorAll("#canvas .due").length >= 6;
-      }, null, { timeout: 10000 });
-    } catch (error) {
-      const state = await page.evaluate(() => {
-        const selected = document.querySelector("#map-select");
-        return {
-          title: selected instanceof HTMLSelectElement ? selected.selectedOptions[0]?.textContent ?? "" : "",
-          badges: [...document.querySelectorAll("#canvas .due")].map((node) => node.textContent),
-          nodes: document.querySelectorAll("#canvas .node").length,
-          today: new Date().toISOString(),
-        };
-      });
-      throw new Error(`${theme}: due badges did not appear: ${JSON.stringify(state)}`, { cause: error });
-    }
+  await page.locator("#file-input").setInputFiles({
+    name: "due-layout.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify({ format: "todomaps", version: 1, map })),
+  });
+  await waitForDueMap(page, "light");
+  if ((await selectedTitle(page)) !== "Due layout") {
+    throw new Error("imported map was not selected");
   }
 
-  for (const theme of ["light", "dark", "ascii-light", "ascii-dark", "concrete", "cyberpunk"]) {
-    await openMap(theme);
+  for (const theme of themes) {
+    if (theme !== "light") {
+      await page.click("#view-menu-btn");
+      await page.waitForSelector("#view-menu:not([hidden])", { timeout: 3000 });
+      await page.selectOption("#theme-select", theme);
+      await page.keyboard.press("Escape");
+    }
+    await waitForDueMap(page, theme);
     const report = await page.evaluate(() => {
       const hits = [];
       for (const node of document.querySelectorAll("#canvas .node")) {
