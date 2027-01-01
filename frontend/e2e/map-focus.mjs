@@ -148,6 +148,33 @@ try {
   const collapsedBefore = await page.locator('#canvas .node[data-id="late"]').count();
   if (collapsedBefore !== 0) throw new Error("collapsed branch was already open");
 
+  const canvasBox = await page.locator("#canvas").boundingBox();
+  if (!canvasBox) throw new Error("canvas has no box");
+  await page.mouse.move(canvasBox.x + 24, canvasBox.y + canvasBox.height - 36);
+  await page.mouse.down();
+  await page.mouse.move(canvasBox.x + 104, canvasBox.y + canvasBox.height - 8);
+  await page.mouse.up();
+  const panned = await page.locator("#viewport").getAttribute("transform");
+  if (!panned) throw new Error("viewport transform is missing");
+
+  await page.keyboard.press("4");
+  await page.waitForFunction(() => document.querySelector("#focus-next")?.getAttribute("aria-checked") === "true");
+  const afterNext = await page.locator("#viewport").getAttribute("transform");
+  if (afterNext !== panned) throw new Error(`Next changed the viewport from ${panned} to ${afterNext}`);
+
+  await page.keyboard.press("1");
+  await page.waitForFunction(() => document.querySelector("#focus-all")?.getAttribute("aria-checked") === "true");
+  const afterAll = await page.locator("#viewport").getAttribute("transform");
+  if (afterAll !== panned) throw new Error(`All changed the viewport from ${panned} to ${afterAll}`);
+
+  await page.click("#view-menu-btn");
+  await page.click("#hide-done");
+  const afterHide = await page.locator("#viewport").getAttribute("transform");
+  const zoomOf = (transform) => transform?.match(/scale\(([^)]+)\)/)?.[1] ?? "";
+  if (zoomOf(afterHide) !== zoomOf(panned)) throw new Error(`Hide done changed zoom from ${panned} to ${afterHide}`);
+  await page.click("#view-menu-btn");
+  await page.click("#hide-done");
+
   await page.keyboard.press("2");
   await page.waitForSelector('#canvas .node[data-id="late"]', { timeout: 3000 });
   const todayChecked = await page.locator("#focus-today").getAttribute("aria-checked");
@@ -199,7 +226,7 @@ try {
 
   await page.goto(`${origin}/help`, { waitUntil: "domcontentloaded" });
   const help = await page.locator("body").innerText();
-  if (!help.includes("Map focus") || !help.includes("Heute ist nichts fällig")) {
+  if (!help.includes("Map focus") || !help.includes("Heute ist nichts fällig") || !help.includes("keeps the current pan and zoom")) {
     throw new Error("help page is missing map focus");
   }
 

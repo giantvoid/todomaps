@@ -154,7 +154,6 @@ export class App {
   private focusMode: FocusMode = "all";
   private focusHold = new Set<string>();
   private focusView: FocusView | null = null;
-  private focusCamera: Camera | null = null;
   private camera: Camera = { panX: 0, panY: 0, zoom: 1 };
   private saveTimer = 0;
   private editing = false;
@@ -1205,16 +1204,20 @@ export class App {
 
   private setTheme(theme: ThemeId): void {
     if (!this.map) return;
+    const anchor = this.captureViewportAnchor();
     this.snapshot();
     this.map.theme = theme;
     this.touch();
+    this.restoreViewportAnchor(anchor);
   }
 
   private toggleHideDone(): void {
     if (!this.map) return;
+    const anchor = this.captureViewportAnchor();
     this.snapshot();
     this.map.hideDone = !this.map.hideDone;
     this.touch();
+    this.restoreViewportAnchor(anchor);
   }
 
   private toggleNewMap(open: boolean): void {
@@ -2103,65 +2106,52 @@ export class App {
       this.renderFocusBar();
       return;
     }
-    const anchorId = this.selectedId ?? this.map.root.id;
-    const before = this.layout?.nodes.get(anchorId) ?? this.layout?.nodes.get(this.map.root.id);
-    const screen = before
-      ? {
-          x: this.camera.panX + before.x * this.camera.zoom,
-          y: this.camera.panY + before.y * this.camera.zoom,
-        }
-      : null;
-    if (this.focusMode === "all") this.focusCamera = { ...this.camera };
+    const anchor = this.captureViewportAnchor();
     this.focusMode = mode;
     this.focusHold.clear();
     writeFocusMode(this.map.id, mode);
     this.render();
-    if (mode === "all" && this.focusCamera) {
-      this.camera = { ...this.focusCamera };
-      this.focusCamera = null;
-      this.view.setTransform(this.camera.panX, this.camera.panY, this.camera.zoom);
-      this.refreshVisible();
-      return;
-    }
-    if (mode !== "all") {
-      this.revealFocus();
-      return;
-    }
-    if (!screen || !this.map) return;
-    const after = this.layout?.nodes.get(anchorId) ?? this.layout?.nodes.get(this.map.root.id);
-    if (!after) return;
-    this.camera.panX = screen.x - after.x * this.camera.zoom;
-    this.camera.panY = screen.y - after.y * this.camera.zoom;
-    this.view.setTransform(this.camera.panX, this.camera.panY, this.camera.zoom);
-    this.refreshVisible();
+    this.restoreViewportAnchor(anchor);
   }
 
-  private revealFocus(): void {
-    if (!this.layout || !this.focusView || this.focusView.matches.size === 0) return;
-    const ids = new Set([...this.focusView.matches, ...this.focusView.path]);
-    let minX = Infinity;
-    let minY = Infinity;
-    let maxX = -Infinity;
-    let maxY = -Infinity;
-    for (const id of ids) {
-      const box = this.layout.nodes.get(id);
-      if (!box) continue;
-      minX = Math.min(minX, box.x - box.width / 2);
-      maxX = Math.max(maxX, box.x + box.width / 2);
-      minY = Math.min(minY, box.y - box.height / 2);
-      maxY = Math.max(maxY, box.y + box.height / 2);
-    }
-    if (!Number.isFinite(minX)) return;
+  private captureViewportAnchor(): { id: string; x: number; y: number } | null {
+    if (!this.layout || !this.map) return null;
     const rect = $("canvas").getBoundingClientRect();
-    const pad = 48;
-    const width = Math.max(1, maxX - minX);
-    const height = Math.max(1, maxY - minY);
-    const fitZoom = Math.min((rect.width - pad * 2) / width, (rect.height - pad * 2) / height);
-    if (fitZoom < this.camera.zoom) this.camera.zoom = Math.max(0.35, fitZoom);
-    const cx = (minX + maxX) / 2;
-    const cy = (minY + maxY) / 2;
-    this.camera.panX = rect.width / 2 - cx * this.camera.zoom;
-    this.camera.panY = rect.height / 2 - cy * this.camera.zoom;
+    const centreX = rect.width / 2;
+    const centreY = rect.height / 2;
+    let id = this.selectedId && this.layout.nodes.has(this.selectedId) ? this.selectedId : null;
+    if (!id) {
+      let best = Infinity;
+      for (const [nodeId, box] of this.layout.nodes) {
+        const screenX = this.camera.panX + box.x * this.camera.zoom;
+        const screenY = this.camera.panY + box.y * this.camera.zoom;
+        const distance = (screenX - centreX) ** 2 + (screenY - centreY) ** 2;
+        if (distance < best) {
+          best = distance;
+          id = nodeId;
+        }
+      }
+    }
+    const box = id ? this.layout.nodes.get(id) : undefined;
+    if (!id || !box) return null;
+    return {
+      id,
+      x: this.camera.panX + box.x * this.camera.zoom,
+      y: this.camera.panY + box.y * this.camera.zoom,
+    };
+  }
+
+  private restoreViewportAnchor(anchor: { id: string; x: number; y: number } | null): void {
+    if (!anchor || !this.layout || !this.map) return;
+    let id: string | null = anchor.id;
+    while (id && !this.layout.nodes.has(id)) id = findParent(this.map.root, id)?.id ?? null;
+    const after = id ? this.layout.nodes.get(id) : undefined;
+    if (!after) return;
+    const panX = anchor.x - after.x * this.camera.zoom;
+    const panY = anchor.y - after.y * this.camera.zoom;
+    if (panX === this.camera.panX && panY === this.camera.panY) return;
+    this.camera.panX = panX;
+    this.camera.panY = panY;
     this.view.setTransform(this.camera.panX, this.camera.panY, this.camera.zoom);
     this.refreshVisible();
   }
