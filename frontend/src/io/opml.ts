@@ -1,3 +1,4 @@
+import { applyNext } from "../model/next";
 import { createEmptyMap } from "../model/tree";
 import type { MapNode, MindMap } from "../model/types";
 import { assertNodeBudget, outlineNode, xmlEscape } from "./outline";
@@ -15,6 +16,7 @@ function writeOutline(node: MapNode, indent: string): string[] {
     attr("dueTime", node.dueTime) +
     attr("priority", node.priority) +
     attr("note", node.note) +
+    attr("next", node.next ? "true" : undefined) +
     (node.children.length === 0 ? " />" : ">");
   if (node.children.length === 0) return [open];
   const lines = [open];
@@ -45,7 +47,7 @@ function readOutline(element: Element): MapNode {
   const children = [...element.children]
     .filter((child) => child.tagName.toLowerCase() === "outline")
     .map(readOutline);
-  return outlineNode(element.getAttribute("text") || element.getAttribute("title") || "", {
+  const node = outlineNode(element.getAttribute("text") || element.getAttribute("title") || "", {
     done: element.getAttribute("done") === "true" || element.getAttribute("checked") === "true",
     collapsed: element.getAttribute("collapsed") === "true",
     due: element.getAttribute("due") ?? undefined,
@@ -54,6 +56,8 @@ function readOutline(element: Element): MapNode {
     note: element.getAttribute("note") ?? element.getAttribute("_note") ?? undefined,
     children,
   });
+  applyNext(node, element.getAttribute("next") === "true");
+  return node;
 }
 
 export function opmlToMap(xml: string, fallbackTitle = "Imported map"): MindMap {

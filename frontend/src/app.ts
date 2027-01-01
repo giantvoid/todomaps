@@ -35,6 +35,7 @@ import {
   setPriority,
   type DueRange,
 } from "./model/due";
+import { collectNextActions, normalizeNext, setNextAction, suggestNextSibling } from "./model/next";
 import { isThemeId, type MapNode, type MindMap, type Priority, type ThemeId } from "./model/types";
 import { assignMissingRootSides, layoutMap, type LayoutResult } from "./layout/layout";
 import { freemindToMap } from "./io/freemind";
@@ -241,6 +242,13 @@ export class App {
     $("hide-done").addEventListener("click", () => this.toggleHideDone());
     $("due-today").addEventListener("click", () => this.toggleDue("today"));
     $("due-week").addEventListener("click", () => this.toggleDue("week"));
+    $("next-view").addEventListener("click", () => this.toggleNextActions(true));
+    $("next-close").addEventListener("click", () => this.toggleNextActions(false));
+    $("next-actions").addEventListener("click", (event) => {
+      if (event.target === $("next-actions")) this.toggleNextActions(false);
+    });
+    $("next-hint-accept").addEventListener("click", () => this.acceptNextHint());
+    $("next-hint-dismiss").addEventListener("click", () => this.hideNextHint());
     $("due-close").addEventListener("click", () => this.toggleDue(null));
     $("due").addEventListener("click", (event) => {
       if (event.target === $("due")) this.toggleDue(null);
@@ -409,6 +417,7 @@ export class App {
 
   private touch(): void {
     if (!this.map) return;
+    normalizeNext(this.map.root);
     this.clean = false;
     this.map.updatedAt = nowIso();
     this.scheduleSave();
@@ -518,10 +527,8 @@ export class App {
       ) {
         const node = findNode(this.map.root, id);
         if (node) {
-          this.snapshot();
-          toggleDone(node);
+          this.markDone(node);
           this.lastCheckboxAt = Date.now();
-          this.touch();
           return;
         }
       }
@@ -628,9 +635,7 @@ export class App {
     if (!this.map || !this.selectedId) return;
     const node = findNode(this.map.root, this.selectedId);
     if (!node) return;
-    this.snapshot();
-    toggleDone(node);
-    this.touch();
+    this.markDone(node);
   }
 
   private dropPlace(clientX: number, clientY: number, targetId: string): DropPlace {
@@ -777,6 +782,10 @@ export class App {
       if (event.key === "Escape") this.toggleDue(null);
       return;
     }
+    if (!$("next-actions").hidden) {
+      if (event.key === "Escape") this.toggleNextActions(false);
+      return;
+    }
     if (!$("trash").hidden) {
       if (event.key === "Escape") void this.toggleTrash(false);
       return;
@@ -848,9 +857,12 @@ export class App {
     }
     if (event.key === " ") {
       event.preventDefault();
-      this.snapshot();
-      toggleDone(node);
-      this.touch();
+      this.markDone(node);
+      return;
+    }
+    if (event.key === "n" || event.key === "N") {
+      event.preventDefault();
+      this.toggleNextAction(node);
       return;
     }
     if (event.key === "F2") {
@@ -1618,6 +1630,17 @@ export class App {
       { action: "details", label: lang === "de" ? "Details" : "Details" },
       { action: "done", label: lang === "de" ? "Erledigt umschalten" : "Toggle done", hidden: group },
       {
+        action: "next",
+        label: node.next
+          ? lang === "de"
+            ? "Nächsten Schritt aufheben"
+            : "Clear next action"
+          : lang === "de"
+            ? "Als nächsten Schritt setzen"
+            : "Set next action",
+        hidden: group || node.done,
+      },
+      {
         action: "collapse",
         label: node.collapsed ? (lang === "de" ? "Ausklappen" : "Expand") : lang === "de" ? "Einklappen" : "Collapse",
         hidden: !group,
@@ -1680,9 +1703,11 @@ export class App {
       return;
     }
     if (action === "done" && !isGroup(node)) {
-      this.snapshot();
-      toggleDone(node);
-      this.touch();
+      this.markDone(node);
+      return;
+    }
+    if (action === "next" && !isGroup(node)) {
+      this.toggleNextAction(node);
       return;
     }
     if (action === "collapse" && isGroup(node)) {
@@ -1692,6 +1717,96 @@ export class App {
     if (action === "delete" && node.id !== this.map.root.id) {
       this.snapshot();
       void this.trashNode(node);
+    }
+  }
+
+  private markDone(node: MapNode): void {
+    if (!this.map) return;
+    const wasNext = Boolean(node.next) && !node.done;
+    const nodeId = node.id;
+    this.snapshot();
+    toggleDone(node);
+    normalizeNext(this.map.root);
+    this.touch();
+    if (wasNext && node.done) this.offerNextSibling(nodeId);
+    else this.hideNextHint();
+  }
+
+  private toggleNextAction(node: MapNode): void {
+    if (!this.map) return;
+    const current = findNode(this.map.root, node.id);
+    if (!current) return;
+    const next = !current.next;
+    this.snapshot();
+    if (!setNextAction(this.map.root, current.id, next)) {
+      this.history.discard();
+      return;
+    }
+    this.hideNextHint();
+    this.touch();
+  }
+
+  private offerNextSibling(nodeId: string): void {
+    if (!this.map) return;
+    const suggestion = suggestNextSibling(this.map.root, nodeId);
+    const hint = $("next-hint");
+    if (!suggestion) {
+      hint.hidden = true;
+      return;
+    }
+    const lang = uiLang();
+    hint.dataset.nodeId = suggestion.id;
+    $("next-hint-text").textContent =
+      lang === "de"
+        ? `Nächster offener Schritt: ${suggestion.text || "(leer)"}`
+        : `Next open task: ${suggestion.text || "(empty)"}`;
+    $("next-hint-accept").textContent = lang === "de" ? "Übernehmen" : "Accept";
+    $("next-hint-dismiss").textContent = lang === "de" ? "Schließen" : "Dismiss";
+    hint.hidden = false;
+  }
+
+  private acceptNextHint(): void {
+    const nodeId = $("next-hint").dataset.nodeId;
+    this.hideNextHint();
+    if (!this.map || !nodeId) return;
+    this.snapshot();
+    setNextAction(this.map.root, nodeId, true);
+    this.touch();
+  }
+
+  private hideNextHint(): void {
+    $("next-hint").hidden = true;
+    delete $("next-hint").dataset.nodeId;
+  }
+
+  private toggleNextActions(open: boolean): void {
+    $("next-actions").hidden = !open;
+    if (!open) {
+      $("canvas").focus();
+      return;
+    }
+    const lang = uiLang();
+    $("next-title").textContent = lang === "de" ? "Nächste Schritte" : "Next actions";
+    $("next-empty").textContent = lang === "de" ? "Kein nächster Schritt ist markiert." : "No next action is marked.";
+    $("next-close").textContent = lang === "de" ? "Schließen" : "Close";
+    const maps = this.maps.map((item) => (this.map && item.id === this.map.id ? this.map : item));
+    const hits = collectNextActions(maps);
+    const list = $("next-results");
+    list.replaceChildren();
+    $("next-empty").hidden = hits.length > 0;
+    for (const hit of hits) {
+      const item = document.createElement("li");
+      const title = document.createElement("strong");
+      title.textContent = hit.text || "(empty)";
+      const meta = document.createElement("span");
+      meta.className = "next-meta";
+      meta.textContent = `${hit.mapTitle} · ${hit.path}`;
+      item.append(title, meta);
+      item.addEventListener("click", () => {
+        this.toggleNextActions(false);
+        void this.jumpTo(hit.mapId, hit.nodeId);
+      });
+      list.append(item);
     }
   }
 

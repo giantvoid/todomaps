@@ -1,4 +1,5 @@
 import { applyNodeMeta } from "../model/due";
+import { applyNext } from "../model/next";
 import { createNode } from "../model/tree";
 import type { MapNode } from "../model/types";
 
@@ -47,6 +48,7 @@ export function metaLines(node: MapNode, indent: string): string[] {
   if (node.due) lines.push(`${indent}due: ${node.due}${node.dueTime ? ` ${node.dueTime}` : ""}`);
   if (node.priority) lines.push(`${indent}priority: ${node.priority}`);
   if (node.note) lines.push(`${indent}note: ${node.note.replace(/\s+/g, " ").trim()}`);
+  if (node.next) lines.push(`${indent}next: true`);
   return lines;
 }
 
@@ -64,6 +66,10 @@ export function applyMetaLine(node: MapNode, line: string): boolean {
   const note = line.match(/^note:\s*(.+)$/i);
   if (note?.[1]) {
     applyNodeMeta(node, { due: node.due, dueTime: node.dueTime, priority: node.priority, note: note[1] });
+    return true;
+  }
+  if (/^next:\s*true$/i.test(line)) {
+    applyNext(node, true);
     return true;
   }
   return false;

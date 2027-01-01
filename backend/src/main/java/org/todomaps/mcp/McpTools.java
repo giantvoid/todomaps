@@ -298,6 +298,29 @@ public class McpTools {
                                 List.of("format", "content")),
                         this::importMap),
                 spec(
+                        "set_next_action",
+                        "Mark one open task as the next action of its branch, or clear a next action. "
+                                + "A branch can have only one next action. nodeId is required unless clear is true and the whole map should be cleared. "
+                                + "clear true with nodeId clears that task. clear true without nodeId clears every next action on the map. "
+                                + "Bumps the map version. Returns the updated map. "
+                                + "Example: {\"mapId\":\"11111111-1111-1111-1111-111111111111\",\"nodeId\":\"task-2\"}.",
+                        schema(
+                                Map.of(
+                                        "mapId", prop("string", "Map id."),
+                                        "nodeId", prop("string", "Open task id. Omit only when clear is true and every next action on the map should be cleared."),
+                                        "clear", prop("boolean", "Optional. true clears a next action instead of setting one.")),
+                                List.of("mapId")),
+                        this::setNextAction),
+                spec(
+                        "list_next_actions",
+                        "List next actions across maps. mapId is optional and limits the list to one map. "
+                                + "Returns {actions:[{mapId, mapTitle, nodeId, text, path}]}. path is the node texts from the root to the task. "
+                                + "Example: {}.",
+                        schema(
+                                Map.of("mapId", prop("string", "Optional map id. Omit to list next actions from every map.")),
+                                List.of()),
+                        this::listNextActions),
+                spec(
                         "unpublish_map",
                         "Retract a published map so its public URL stops working. Bumps the map version when a link was active. "
                                 + "Returns {unpublished:true}. Example: {\"mapId\":\"11111111-1111-1111-1111-111111111111\"}.",
@@ -606,6 +629,25 @@ public class McpTools {
             });
         }
         return text(Map.of("tasks", tasks));
+    }
+
+    private CallToolResult setNextAction(UserAccount user, Map<String, Object> args) {
+        boolean clear = args.get("clear") != null && boolArg(args, "clear");
+        String nodeId = optionalText(args, "nodeId");
+        if (!clear && nodeId == null) {
+            throw new ToolArgumentException("nodeId is required unless clear is true.");
+        }
+        try {
+            return text(maps.setNextAction(user, mapId(args), nodeId, clear));
+        } catch (org.todomaps.map.InvalidMapException ex) {
+            throw new ToolArgumentException(ex.getMessage());
+        }
+    }
+
+    private CallToolResult listNextActions(UserAccount user, Map<String, Object> args) {
+        String raw = optionalText(args, "mapId");
+        UUID mapId = raw == null ? null : parseMapId(raw);
+        return text(Map.of("actions", maps.listNextActions(user, mapId)));
     }
 
     private CallToolResult listOpenTasks(UserAccount user, Map<String, Object> args) {

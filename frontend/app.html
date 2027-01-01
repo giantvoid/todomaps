@@ -43,6 +43,7 @@
         <div class="toolbar-center segmented" role="group" aria-label="Due" data-en-label="Due" data-de-label="Fällig">
           <button type="button" id="due-today" title="Heute: overdue and due today" data-en="Today" data-de="Heute">Today</button>
           <button type="button" id="due-week" title="Diese Woche" data-en="Week" data-de="Woche">Week</button>
+          <button type="button" id="next-view" title="Nächste Schritte" data-en="Next" data-de="Schritte">Next</button>
         </div>
         <div class="toolbar-right">
           <div class="menu">
@@ -136,6 +137,19 @@
           <button type="button" id="due-close">Close</button>
         </div>
       </div>
+      <div id="next-actions" hidden>
+        <div class="panel">
+          <h1 id="next-title">Next actions</h1>
+          <p id="next-empty">No next action is marked.</p>
+          <ul id="next-results"></ul>
+          <button type="button" id="next-close">Close</button>
+        </div>
+      </div>
+      <div id="next-hint" hidden>
+        <p id="next-hint-text"></p>
+        <button type="button" id="next-hint-accept">Set as next</button>
+        <button type="button" id="next-hint-dismiss">Dismiss</button>
+      </div>
       <aside id="details" hidden>
         <h2>Node</h2>
         <label>Text <input id="detail-text" type="text" maxlength="200" autocomplete="off" spellcheck="false" /></label>
@@ -220,6 +234,7 @@
             <div><dt>Tab</dt><dd>Add child</dd></div>
             <div><dt>Enter</dt><dd>Add sibling</dd></div>
             <div><dt>Space</dt><dd>Toggle done</dd></div>
+            <div><dt>N</dt><dd>Set or clear the next action</dd></div>
             <div><dt>Type / F2</dt><dd>Rename</dd></div>
             <div><dt>Arrows</dt><dd>Move selection</dd></div>
             <div><dt>Alt+↑ / Alt+↓</dt><dd>Reorder among siblings</dd></div>

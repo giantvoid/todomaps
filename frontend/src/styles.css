@@ -147,6 +147,8 @@ html, body, #app, #stage {
 #toolbar select,
 #help-close,
 #due-close,
+#next-close,
+#next-hint button,
 #trash-close,
 #details button,
 #account-close,
@@ -226,6 +228,13 @@ html, body, #app, #stage {
 .node.selected .node-bg {
   stroke: var(--select);
   stroke-width: 2.4;
+}
+.node.next .node-bg {
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+.node.next .label {
+  font-weight: 650;
 }
 .node.drop .node-bg {
   stroke: var(--accent);
@@ -356,7 +365,7 @@ body.public-map #touch-bar { display: none !important; }
   flex: 0 0 auto;
 }
 
-#search, #due, #trash, #new-map, #help, #account, #publish, #conflict {
+#search, #due, #next-actions, #trash, #new-map, #help, #account, #publish, #conflict {
   position: absolute;
   inset: 0;
   z-index: 10;
@@ -366,7 +375,7 @@ body.public-map #touch-bar { display: none !important; }
   padding-top: 72px;
 }
 
-#search[hidden], #due[hidden], #trash[hidden], #new-map[hidden], #details[hidden], #help[hidden], #account[hidden], #publish[hidden], #conflict[hidden], #node-editor[hidden], #public-bar[hidden], #publish-url[hidden], #token-secret[hidden], #empty-state[hidden], #node-menu[hidden] { display: none !important; }
+#search[hidden], #due[hidden], #next-actions[hidden], #next-hint[hidden], #trash[hidden], #new-map[hidden], #details[hidden], #help[hidden], #account[hidden], #publish[hidden], #conflict[hidden], #node-editor[hidden], #public-bar[hidden], #publish-url[hidden], #token-secret[hidden], #empty-state[hidden], #node-menu[hidden] { display: none !important; }
 
 #empty-state {
   position: absolute;
@@ -556,6 +565,36 @@ html[data-theme="cyberpunk"] .node.selected .node-bg {
   padding: 4px 6px;
 }
 #details .row { display: flex; gap: 8px; }
+#next-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 52px;
+  transform: translateX(-50%);
+  z-index: 6;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  max-width: min(560px, calc(100% - 24px));
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg-elev);
+  color: var(--fg);
+}
+#next-hint p { margin: 0; }
+#next-hint button { white-space: nowrap; }
+#next-results {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+#next-results li {
+  cursor: pointer;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+#next-results li:hover { color: var(--accent); }
+#next-results .next-meta { display: block; color: var(--muted); font-size: 12px; }
 #due-results {
   list-style: none;
   margin: 0 0 12px;
@@ -586,7 +625,7 @@ html[data-theme="cyberpunk"] .node.selected .node-bg {
 }
 #trash-list .due-meta { display: block; color: var(--muted); font-size: 12px; }
 #due-results .due-meta { display: block; color: var(--muted); font-size: 12px; }
-body.public-map #details, body.public-map #due { display: none !important; }
+body.public-map #details, body.public-map #due, body.public-map #next-actions, body.public-map #next-hint { display: none !important; }
 
 @media (max-width: 820px), (pointer: coarse) {
   #toolbar {

@@ -103,6 +103,7 @@ export class MapView {
           node.id === map.root.id ? "root" : "",
           isTodo(node) ? "todo" : "group",
           isDone(node) ? "done" : "",
+          node.next ? "next" : "",
           view.selectedId === node.id ? "selected" : "",
           view.dropId === node.id ? "drop" : "",
         ]

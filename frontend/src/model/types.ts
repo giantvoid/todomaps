@@ -19,6 +19,7 @@ export interface MapNode {
   priority?: Exclude<Priority, "none">;
   note?: string;
   side?: "left" | "right";
+  next?: true;
 }
 
 export interface MindMap {

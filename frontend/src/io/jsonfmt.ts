@@ -1,4 +1,5 @@
 import { applyNodeMeta } from "../model/due";
+import { applyNext } from "../model/next";
 import { cloneMap, createNode } from "../model/tree";
 import { isThemeId, type MapNode, type MindMap, type ThemeId } from "../model/types";
 import { newId, nowIso } from "../model/ids";
@@ -24,6 +25,7 @@ function reviveNode(raw: unknown): MapNode {
     children,
   });
   applyNodeMeta(node, obj);
+  applyNext(node, obj.next);
   if (obj.side === "left" || obj.side === "right") node.side = obj.side;
   return node;
 }

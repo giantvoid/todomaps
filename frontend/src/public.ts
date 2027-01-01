@@ -1,4 +1,5 @@
 import { applyNodeMeta } from "./model/due";
+import { applyNext } from "./model/next";
 import { isThemeId, type MapNode, type MindMap } from "./model/types";
 import { toggleCollapsed } from "./model/tree";
 import { assignMissingRootSides, layoutMap, type LayoutResult } from "./layout/layout";
@@ -24,6 +25,7 @@ function asNode(raw: unknown): MapNode {
     children,
   };
   applyNodeMeta(node, value);
+  applyNext(node, value.next);
   if (value.side === "left" || value.side === "right") node.side = value.side;
   return node;
 }

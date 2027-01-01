@@ -184,6 +184,9 @@ public class MapExchange {
         if (!note.isBlank()) {
             out.append("  ".repeat(level)).append("note: ").append(note.replaceAll("\\s+", " ").trim()).append('\n');
         }
+        if (node.path("next").asBoolean(false)) {
+            out.append("  ".repeat(level)).append("next: true\n");
+        }
     }
 
     private String opml(MapDtos.MapResponse map) {
@@ -217,6 +220,9 @@ public class MapExchange {
         appendAttr(out, "dueTime", node.path("dueTime").asString(""));
         appendAttr(out, "priority", node.path("priority").asString(""));
         appendAttr(out, "note", node.path("note").asString(""));
+        if (node.path("next").asBoolean(false)) {
+            appendAttr(out, "next", "true");
+        }
         if (!hasChildren(node)) {
             out.append(" />\n");
             return;
@@ -329,6 +335,9 @@ public class MapExchange {
             dueTime = attr(element, "due-time");
         }
         putMeta(node, blankToNull(attr(element, "due")), blankToNull(dueTime), blankToNull(attr(element, "priority")), blankToNull(note));
+        if ("true".equals(attr(element, "next"))) {
+            node.put("next", true);
+        }
         for (Element child : childrenNamed(element, "outline")) {
             children(node).add(readOpml(child));
         }
@@ -487,6 +496,10 @@ public class MapExchange {
         var note = java.util.regex.Pattern.compile("(?i)^note:\\s*(.+)$").matcher(line);
         if (note.matches()) {
             putMeta(node, string(node.get("due")), string(node.get("dueTime")), string(node.get("priority")), note.group(1));
+            return;
+        }
+        if (line.matches("(?i)^next:\\s*true$")) {
+            node.put("next", true);
         }
     }
 

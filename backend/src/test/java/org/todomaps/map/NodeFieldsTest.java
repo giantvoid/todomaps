@@ -32,4 +32,25 @@ class NodeFieldsTest {
         assertEquals("2024-02-29", NodeFields.requireDate("2024-02-29"));
         assertEquals("09:30", NodeFields.requireTime("09:30"));
     }
+
+    @Test
+    void rejectsTwoNextActionsInOneBranch() {
+        Map<String, Object> first = task("a", "Call");
+        first.put("next", true);
+        Map<String, Object> second = task("b", "Write");
+        second.put("next", true);
+        Map<String, Object> branch = task("branch", "Akquise");
+        branch.put("children", java.util.List.of(first, second));
+        InvalidMapException error = assertThrows(InvalidMapException.class, () -> NodeFields.sanitize(branch));
+        assertEquals("a branch can have only one next action", error.getMessage());
+    }
+
+    private static Map<String, Object> task(String id, String text) {
+        Map<String, Object> node = new LinkedHashMap<>();
+        node.put("id", id);
+        node.put("text", text);
+        node.put("done", false);
+        node.put("children", new java.util.ArrayList<>());
+        return node;
+    }
 }

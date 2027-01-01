@@ -83,6 +83,8 @@ class McpToolsTest {
                 "set_priority",
                 "set_note",
                 "list_due_tasks",
+                "set_next_action",
+                "list_next_actions",
                 "publish_map",
                 "unpublish_map",
                 "export_map",
@@ -288,6 +290,18 @@ class McpToolsTest {
         assertError(owner, "list_due_tasks", Map.of("from", "2026-12-31", "mapId", missing()), "Map not found");
         assertError(other, "list_due_tasks", Map.of("mapId", mapId), "Map not found");
         assertFalse(ok(other, "list_due_tasks", Map.of("from", "2026-12-01", "to", "2026-12-31")).toString().contains(mapId));
+
+        JsonNode marked = ok(owner, "set_next_action", Map.of("mapId", mapId, "nodeId", callId));
+        assertTrue(marked.get("root").get("children").get(0).get("next").asBoolean());
+        JsonNode listedNext = ok(owner, "list_next_actions", Map.of("mapId", mapId));
+        assertEquals(callId, listedNext.get("actions").get(0).get("nodeId").asString());
+        assertEquals("Call", listedNext.get("actions").get(0).get("path").get(1).asString());
+        assertError(owner, "set_next_action", Map.of("mapId", mapId, "nodeId", rootId), "open task");
+        assertError(other, "list_next_actions", Map.of("mapId", mapId), "Map not found");
+        JsonNode clearedNext = ok(owner, "set_next_action", Map.of("mapId", mapId, "nodeId", callId, "clear", true));
+        assertTrue(clearedNext.get("root").get("children").get(0).get("next") == null
+                || clearedNext.get("root").get("children").get(0).get("next").isNull()
+                || clearedNext.get("root").get("children").get(0).get("next").isMissingNode());
 
         JsonNode cleared = ok(owner, "set_due_date", Map.of("mapId", mapId, "nodeId", callId, "due", ""));
         assertTrue(cleared.get("root").get("children").get(0).get("due") == null

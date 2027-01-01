@@ -171,6 +171,21 @@ class MapApiTest {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.server.version").value(4));
 
+        mvc.perform(put("/api/maps/11111111-1111-1111-1111-111111111111/next-action").cookie(session).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nodeId\":\"a\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.root.children[0].next").value(true));
+        mvc.perform(get("/api/maps/next-actions").cookie(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.actions[0].nodeId").value("a"))
+                .andExpect(jsonPath("$.actions[0].path[1]").value("Task"));
+        mvc.perform(put("/api/maps/11111111-1111-1111-1111-111111111111/next-action").cookie(session).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nodeId\":\"a\",\"clear\":true}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.root.children[0].next").doesNotExist());
+
         MvcResult exported = mvc.perform(get("/api/account/export").cookie(session))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.account.email").value("andriy@example.com"))
