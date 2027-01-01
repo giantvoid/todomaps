@@ -40,6 +40,18 @@ describe("weekly review", () => {
     expect(branches[1]?.stale).toBe(true);
   });
 
+  it("uses the map update time when a node has no activity stamp", () => {
+    const map = sample();
+    const wave = map.root.children[0]!;
+    map.updatedAt = "2026-12-18T00:00:00.000Z";
+    expect(branchIsStale(map, wave, new Date("2026-12-20T00:00:00.000Z"))).toBe(false);
+    map.updatedAt = "2026-12-01T00:00:00.000Z";
+    expect(branchIsStale(map, wave, new Date("2026-12-20T00:00:00.000Z"))).toBe(true);
+    map.updatedAt = "";
+    map.createdAt = "";
+    expect(branchIsStale(map, wave, new Date("2026-12-20T00:00:00.000Z"))).toBe(false);
+  });
+
   it("treats a recent edit or completion as progress", () => {
     const map = sample();
     const wave = map.root.children[0]!;

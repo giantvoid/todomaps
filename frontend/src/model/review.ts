@@ -59,9 +59,7 @@ export function collectReviewBranches(maps: MindMap[], now = new Date()): Review
 }
 
 export function branchIsStale(map: MindMap, node: MapNode, now = new Date()): boolean {
-  const latest = latestActivity(map, node);
-  if (!latest) return true;
-  return now.getTime() - latest >= STALE_DAYS * 24 * 60 * 60 * 1000;
+  return now.getTime() - latestActivity(map, node, now) >= STALE_DAYS * 24 * 60 * 60 * 1000;
 }
 
 export function reviewReminderDue(lastReviewAt: string | null, maps: MindMap[], now = new Date()): boolean {
@@ -134,19 +132,23 @@ function hasOpenDescendant(node: MapNode): boolean {
   return stats.total > stats.done;
 }
 
-function latestActivity(map: MindMap, node: MapNode): number | null {
-  let latest: number | null = null;
-  let stamped = false;
+function latestActivity(map: MindMap, node: MapNode, now: Date): number {
+  const fallback = legacyActivity(map, now);
+  let latest = fallback;
   walk(node, (item) => {
-    if (!item.touchedAt) return;
-    const at = Date.parse(item.touchedAt);
-    if (Number.isNaN(at)) return;
-    stamped = true;
-    latest = latest === null ? at : Math.max(latest, at);
+    const stamped = item.touchedAt ? Date.parse(item.touchedAt) : Number.NaN;
+    const at = Number.isNaN(stamped) ? fallback : stamped;
+    latest = Math.max(latest, at);
   });
-  if (stamped) return latest;
-  const fallback = Date.parse(map.updatedAt);
-  return Number.isNaN(fallback) ? null : fallback;
+  return latest;
+}
+
+function legacyActivity(map: MindMap, now: Date): number {
+  const updated = Date.parse(map.updatedAt);
+  if (!Number.isNaN(updated)) return updated;
+  const created = Date.parse(map.createdAt);
+  if (!Number.isNaN(created)) return created;
+  return now.getTime();
 }
 
 function oldestMapTime(maps: MindMap[]): string | null {

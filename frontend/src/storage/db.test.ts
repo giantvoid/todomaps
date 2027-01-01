@@ -38,4 +38,16 @@ describe("MapStore", () => {
     const kept = await store.listTrash();
     expect(kept.map((item) => item.id)).toEqual(["map:gone"]);
   });
+
+  it("replaces a local map id without dropping the map", async () => {
+    const store = new MapStore();
+    const map = createEmptyMap("Starter");
+    map.id = "starter";
+    await store.putMap(map);
+    const rewritten = { ...map, id: "11111111-1111-4111-8111-111111111111" };
+    await store.replaceMapId(map.id, rewritten);
+    expect(await store.getMap("starter")).toBeNull();
+    expect((await store.getMap(rewritten.id))?.title).toBe("Starter");
+    expect((await store.listMaps()).some((item) => item.id === rewritten.id)).toBe(true);
+  });
 });

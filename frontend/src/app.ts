@@ -1616,7 +1616,7 @@ export class App {
     for (const map of this.maps) {
       const rewritten = ensureMapUuid(map);
       if (rewritten.id !== map.id) {
-        await this.store.deleteMap(map.id);
+        await this.store.replaceMapId(map.id, rewritten);
         if (this.map?.id === map.id) this.map = cloneMap(rewritten);
       }
       next.push(rewritten);

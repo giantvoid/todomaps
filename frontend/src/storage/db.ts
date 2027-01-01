@@ -136,6 +136,15 @@ export class MapStore {
     await txDone(tx);
   }
 
+  async replaceMapId(oldId: string, map: MindMap): Promise<void> {
+    const db = await this.db();
+    const tx = db.transaction(MAPS, "readwrite");
+    const store = tx.objectStore(MAPS);
+    store.put(cloneMap(map));
+    if (oldId !== map.id) store.delete(oldId);
+    await txDone(tx);
+  }
+
   async putTrash(entry: TrashEntry): Promise<void> {
     const db = await this.db();
     const tx = db.transaction(TRASH, "readwrite");
