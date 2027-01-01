@@ -29,6 +29,8 @@ class EntitlementServiceTest {
         assertTrue(entitlements.allows(Plan.FREE, Feature.MCP));
         assertFalse(entitlements.allows(Plan.FREE, Feature.VERSION_HISTORY));
         assertFalse(entitlements.allows(Plan.FREE, Feature.CUSTOM_THEMES));
+        assertFalse(entitlements.allows(Plan.FREE, Feature.ICS_FEED));
+        assertTrue(entitlements.allows(Plan.PREMIUM, Feature.ICS_FEED));
         assertTrue(entitlements.allows(Plan.PREMIUM, Feature.VERSION_HISTORY));
         assertTrue(entitlements.maxMaps(Plan.FREE) == 3);
         assertNull(entitlements.maxMaps(Plan.PREMIUM));

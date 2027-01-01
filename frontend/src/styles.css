@@ -154,6 +154,7 @@ html, body, #app, #stage {
 #account-close,
 #publish-close,
 #account button,
+#account a,
 #publish button,
 #conflict button,
 #magic-email,
@@ -375,7 +376,7 @@ body.public-map #touch-bar { display: none !important; }
   padding-top: 72px;
 }
 
-#search[hidden], #due[hidden], #next-actions[hidden], #next-hint[hidden], #trash[hidden], #new-map[hidden], #details[hidden], #help[hidden], #account[hidden], #publish[hidden], #conflict[hidden], #node-editor[hidden], #public-bar[hidden], #publish-url[hidden], #token-secret[hidden], #empty-state[hidden], #node-menu[hidden] { display: none !important; }
+#search[hidden], #due[hidden], #next-actions[hidden], #next-hint[hidden], #trash[hidden], #new-map[hidden], #details[hidden], #help[hidden], #account[hidden], #publish[hidden], #conflict[hidden], #node-editor[hidden], #public-bar[hidden], #publish-url[hidden], #token-secret[hidden], #calendar-secret[hidden], #calendar-copy[hidden], #calendar-webcal[hidden], #calendar-revoke[hidden], #empty-state[hidden], #node-menu[hidden] { display: none !important; }
 
 #empty-state {
   position: absolute;
@@ -511,7 +512,8 @@ body.public-map .checkmark { pointer-events: none; }
 #magic-form { display: flex; gap: 8px; margin: 12px 0; }
 #magic-email { flex: 1; min-width: 0; }
 #oauth-buttons { display: flex; gap: 8px; margin: 8px 0 12px; }
-#oauth-buttons a {
+#oauth-buttons a,
+#calendar-webcal {
   color: var(--fg);
   border: 1px solid var(--line);
   border-radius: var(--radius);
@@ -519,6 +521,7 @@ body.public-map .checkmark { pointer-events: none; }
   text-decoration: none;
 }
 #account-delete { color: var(--danger); }
+#calendar-secret { overflow-wrap: anywhere; }
 
 .sr-only {
   position: absolute;

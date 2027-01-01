@@ -78,6 +78,10 @@
       <h2>Publish</h2>
       <p>Publish gives the current map a stable read-only address under <code>/p/</code>. The page follows later edits. Retract removes that address. Publishing again creates a new link.</p>
 
+      <h2>Calendar feed</h2>
+      <p>Sign in, open Account, and create a calendar feed. The address looks like <code>https://todomaps.org/cal/…ics</code> and is shown once. Anyone with that address can read the titles, dates, and links of your open due tasks, so treat it like a password. Create a new address to revoke the old one, or revoke the feed. The feed needs no sign-in cookie. It lists open tasks that have a due date. A date alone is an all-day event. A date with a time is a 30-minute event in Europe/Berlin. Done tasks and groups are left out. Each event links back to the task.</p>
+      <p>Google Calendar: open Other calendars, choose From URL, and paste the <code>https</code> address. Apple Calendar: File, New Calendar Subscription, and paste the address, or use the <code>webcal</code> link in Account. Outlook: Add calendar, Subscribe from web, and paste the <code>https</code> address. Calendar apps refresh on their own schedule. todomaps does not connect to Google, Apple, or Outlook, and it does not write changes back.</p>
+
       <h2>API tokens and MCP</h2>
       <p>Sign in, open Account, and create a personal API token. The secret starts with <code>tm_</code> and is shown once. Send it as <code>Authorization: Bearer</code>. The MCP endpoint is <code>https://todomaps.org/mcp</code>. A missing or revoked token is rejected. Errors are short JSON-RPC or problem responses and do not include stack traces.</p>
       <p>Generic MCP client configuration:</p>
@@ -151,6 +155,12 @@ curl https://todomaps.org/api/public/maps/publicslug12</code></pre>
       <pre><code>curl -X PUT -H "Authorization: Bearer tm_your_token" -H "Content-Type: application/json" \
   -d '{"version":2,"title":"Akquise","theme":"light","hideDone":false,"root":{"id":"root","text":"Inbox","done":false,"collapsed":false,"children":[{"id":"task","text":"Call","done":false,"collapsed":false,"due":"2026-12-31","dueTime":"09:30","priority":"high","note":"Bring the contract","children":[]}]}}' \
   https://todomaps.org/api/maps/11111111-1111-1111-1111-111111111111</code></pre>
+
+      <h2 lang="de">Kalender-Feed</h2>
+      <div lang="de">
+        <p>Melde dich an, öffne Konto und lege einen Kalender-Feed an. Die Adresse sieht aus wie <code>https://todomaps.org/cal/…ics</code> und wird einmal angezeigt. Wer die Adresse kennt, sieht Titel, Daten und Links deiner offenen fälligen Aufgaben. Behandle sie wie ein Passwort. Eine neue Adresse widerruft die alte. Du kannst den Feed auch widerrufen. Der Feed braucht kein Anmelde-Cookie. Er enthält offene Aufgaben mit Fälligkeit. Nur ein Datum wird ein ganztägiger Termin. Datum und Uhrzeit werden ein 30-Minuten-Termin in Europe/Berlin. Erledigte Aufgaben und Gruppen fehlen. Jeder Termin verlinkt zurück zur Aufgabe.</p>
+        <p>Google Kalender: Weitere Kalender, Von URL, und die <code>https</code>-Adresse einfügen. Apple Kalender: Ablage, Neues Kalenderabonnement, und die Adresse einfügen, oder den <code>webcal</code>-Link im Konto verwenden. Outlook: Kalender hinzufügen, Aus dem Web abonnieren, und die <code>https</code>-Adresse einfügen. Kalender-Apps aktualisieren nach ihrem eigenen Zeitplan. todomaps verbindet sich nicht mit Google, Apple oder Outlook und schreibt keine Änderungen zurück.</p>
+      </div>
 
       <h2 lang="de">API-Tokens und MCP</h2>
       <div lang="de">

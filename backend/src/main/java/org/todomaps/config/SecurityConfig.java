@@ -57,7 +57,8 @@ public class SecurityConfig {
                                 "/v3/api-docs/**",
                                 "/actuator/health",
                                 "/oauth2/**",
-                                "/login/**")
+                                "/login/**",
+                                "/cal/**")
                         .permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/me")
                         .permitAll()

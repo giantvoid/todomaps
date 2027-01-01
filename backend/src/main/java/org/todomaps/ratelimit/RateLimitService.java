@@ -57,6 +57,21 @@ public class RateLimitService {
         acquire("mcp:" + subject, properties.mcpLimit(), properties.mcpWindow(), Instant.now().toEpochMilli());
     }
 
+    public void checkCalendarCreate(UUID userId) {
+        acquire(
+                "calendar-create:" + userId,
+                properties.calendarCreateLimit(),
+                properties.calendarCreateWindow(),
+                Instant.now().toEpochMilli());
+    }
+
+    public void checkCalendarFetch(String ip, String token) {
+        long now = Instant.now().toEpochMilli();
+        acquire("calendar-ip:" + ip, properties.calendarFetchLimit(), properties.calendarFetchWindow(), now);
+        String key = token == null || token.isBlank() ? "missing" : token;
+        acquire("calendar-token:" + key, properties.calendarFetchLimit(), properties.calendarFetchWindow(), now);
+    }
+
     @Scheduled(fixedDelay = 300_000)
     void prune() {
         limiter.prune(Instant.now().toEpochMilli(), Duration.ofHours(1));

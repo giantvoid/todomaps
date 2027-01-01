@@ -48,6 +48,19 @@ export interface CreatedToken {
   secret: string;
 }
 
+export interface CalendarStatus {
+  active: boolean;
+  prefix: string | null;
+  createdAt: string | null;
+}
+
+export interface CreatedCalendar {
+  url: string;
+  webcal: string;
+  prefix: string;
+  createdAt: string;
+}
+
 function csrfToken(): string {
   const match = document.cookie.match(/(?:^|; )XSRF-TOKEN=([^;]+)/);
   return match ? decodeURIComponent(match[1]!) : "";
@@ -240,4 +253,21 @@ export async function createToken(name: string): Promise<CreatedToken> {
 export async function revokeToken(id: string): Promise<void> {
   const response = await request(`/api/tokens/${id}`, { method: "DELETE" });
   if (!response.ok) throw new Error("Could not revoke the API token");
+}
+
+export async function fetchCalendar(): Promise<CalendarStatus> {
+  const response = await request("/api/calendar");
+  if (!response.ok) throw new Error("Could not load the calendar feed");
+  return (await response.json()) as CalendarStatus;
+}
+
+export async function createCalendar(): Promise<CreatedCalendar> {
+  const response = await request("/api/calendar", { method: "POST" });
+  if (!response.ok) throw new Error("Could not create the calendar feed");
+  return (await response.json()) as CreatedCalendar;
+}
+
+export async function revokeCalendar(): Promise<void> {
+  const response = await request("/api/calendar", { method: "DELETE" });
+  if (!response.ok) throw new Error("Could not revoke the calendar feed");
 }

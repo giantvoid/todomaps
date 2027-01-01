@@ -66,7 +66,9 @@ import {
 } from "./sync/session";
 import { ensureMapUuid, remoteToMap } from "./sync/maps";
 import {
+  createCalendar,
   createToken,
+  fetchCalendar,
   fetchEntitlements,
   getRemoteMap,
   listMapVersions,
@@ -74,8 +76,10 @@ import {
   restoreRemoteTrash,
   listTokens,
   publishRemoteMap,
+  revokeCalendar,
   revokeToken,
   unpublishRemoteMap,
+  type CreatedCalendar,
   type MeResponse,
   type TokenView,
 } from "./sync/api";
@@ -153,6 +157,7 @@ export class App {
       this.fit();
       this.frameForTouch();
     }
+    void this.openLinkedNode();
     $("canvas").classList.add("ready");
     $("canvas").focus();
     window.setInterval(() => void this.pullRemote(), 2500);
@@ -166,6 +171,7 @@ export class App {
       .then(() => {
         this.syncEmptyState();
         if (this.map) this.render();
+        void this.openLinkedNode();
       })
       .catch(() => undefined);
   }
@@ -315,6 +321,9 @@ export class App {
       event.preventDefault();
       void this.createApiToken();
     });
+    $("calendar-create").addEventListener("click", () => void this.createCalendarFeed());
+    $("calendar-copy").addEventListener("click", () => void this.copyCalendarLink());
+    $("calendar-revoke").addEventListener("click", () => void this.revokeCalendarFeed());
     $("conflict-local").addEventListener("click", () => void this.resolveConflict("local"));
     $("conflict-server").addEventListener("click", () => void this.resolveConflict("server"));
     $("help-btn").addEventListener("click", () => this.toggleHelp(true));
@@ -1223,7 +1232,10 @@ export class App {
     $("account").hidden = !open;
     if (open) {
       this.renderAccount();
-      if (this.session?.authenticated) void this.refreshTokens();
+      if (this.session?.authenticated) {
+        void this.refreshTokens();
+        void this.refreshCalendar();
+      }
     } else $("canvas").focus();
   }
 
@@ -1338,6 +1350,93 @@ export class App {
   private async revokeApiToken(id: string): Promise<void> {
     await revokeToken(id);
     await this.refreshTokens();
+  }
+
+  private calendarLink: CreatedCalendar | null = null;
+
+  private calendarText(en: string, de: string): string {
+    return uiLang() === "de" ? de : en;
+  }
+
+  private async refreshCalendar(): Promise<void> {
+    const status = $("calendar-status");
+    const create = $("calendar-create");
+    try {
+      const feed = await fetchCalendar();
+      if (this.calendarLink) {
+        this.showCalendarLink(this.calendarLink);
+        return;
+      }
+      $("calendar-secret").hidden = true;
+      $("calendar-copy").hidden = true;
+      $("calendar-webcal").hidden = true;
+      $("calendar-revoke").hidden = !feed.active;
+      create.textContent = feed.active
+        ? this.calendarText("New address", "Neue Adresse")
+        : this.calendarText("Create feed", "Feed anlegen");
+      status.textContent = feed.active
+        ? this.calendarText(
+            `A feed is active (${feed.prefix}…). The address was shown once. Create a new one if you lost it.`,
+            `Ein Feed ist aktiv (${feed.prefix}…). Die Adresse wurde einmal angezeigt. Lege eine neue an, wenn du sie verloren hast.`,
+          )
+        : this.calendarText("No calendar feed yet.", "Noch kein Kalender-Feed.");
+    } catch {
+      status.textContent = this.calendarText("Could not load the calendar feed.", "Kalender-Feed konnte nicht geladen werden.");
+    }
+  }
+
+  private showCalendarLink(created: CreatedCalendar): void {
+    this.calendarLink = created;
+    const secret = $("calendar-secret");
+    secret.hidden = false;
+    secret.textContent = this.calendarText(`Copy this address now: ${created.url}`, `Diese Adresse jetzt kopieren: ${created.url}`);
+    $("calendar-status").textContent = this.calendarText(
+      "This address is shown once.",
+      "Diese Adresse wird einmal angezeigt.",
+    );
+    $("calendar-copy").hidden = false;
+    const webcal = $("calendar-webcal") as HTMLAnchorElement;
+    webcal.hidden = false;
+    webcal.href = created.webcal;
+    $("calendar-revoke").hidden = false;
+    $("calendar-create").textContent = this.calendarText("New address", "Neue Adresse");
+  }
+
+  private async createCalendarFeed(): Promise<void> {
+    try {
+      const created = await createCalendar();
+      this.showCalendarLink(created);
+    } catch {
+      $("calendar-status").textContent = this.calendarText("Could not create the calendar feed.", "Kalender-Feed konnte nicht angelegt werden.");
+    }
+  }
+
+  private async copyCalendarLink(): Promise<void> {
+    if (!this.calendarLink) return;
+    try {
+      await navigator.clipboard.writeText(this.calendarLink.url);
+      $("calendar-status").textContent = this.calendarText("Link copied.", "Link kopiert.");
+    } catch {
+      $("calendar-status").textContent = this.calendarLink.url;
+    }
+  }
+
+  private async revokeCalendarFeed(): Promise<void> {
+    try {
+      await revokeCalendar();
+      this.calendarLink = null;
+      await this.refreshCalendar();
+    } catch {
+      $("calendar-status").textContent = this.calendarText("Could not revoke the calendar feed.", "Kalender-Feed konnte nicht widerrufen werden.");
+    }
+  }
+
+  private async openLinkedNode(): Promise<void> {
+    const params = new URLSearchParams(location.search);
+    const mapId = params.get("map");
+    const nodeId = params.get("node");
+    if (!mapId || !nodeId) return;
+    await this.jumpTo(mapId, nodeId);
   }
 
   private setSyncStatus(text: string): void {

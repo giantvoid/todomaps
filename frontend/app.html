@@ -190,6 +190,16 @@
               <button type="button" id="account-logout">Sign out</button>
               <button type="button" id="account-delete">Delete account</button>
             </div>
+            <h2 data-en="Calendar feed" data-de="Kalender-Feed">Calendar feed</h2>
+            <p data-en="Subscribe from a calendar app. The address is secret and shown once. Open due tasks appear as events." data-de="Abonniere den Feed in einer Kalender-App. Die Adresse ist geheim und wird einmal angezeigt. Offene Aufgaben mit Fälligkeit erscheinen als Termine.">Subscribe from a calendar app. The address is secret and shown once. Open due tasks appear as events.</p>
+            <p id="calendar-status"></p>
+            <p id="calendar-secret" hidden></p>
+            <div class="row">
+              <button type="button" id="calendar-create" data-en="Create feed" data-de="Feed anlegen">Create feed</button>
+              <button type="button" id="calendar-copy" hidden data-en="Copy link" data-de="Link kopieren">Copy link</button>
+              <a id="calendar-webcal" hidden data-en="Open in calendar" data-de="Im Kalender öffnen">Open in calendar</a>
+              <button type="button" id="calendar-revoke" hidden data-en="Revoke" data-de="Widerrufen">Revoke</button>
+            </div>
             <h2>API tokens</h2>
             <p>Tokens authenticate the MCP server at <code>/mcp</code>. The secret is shown once.</p>
             <form id="token-form" class="row">

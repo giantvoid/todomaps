@@ -15,7 +15,7 @@ Do not reinstall nginx or certbot, and do not request a new certificate while th
 | `/etc/todomaps/todomaps.env` | Runtime config, mode `640`, owned by `root:todomaps` |
 | `todomaps` systemd unit | Runs the jar as user `todomaps`, bound to `127.0.0.1:8080` |
 
-nginx keeps TLS and proxies `/api/`, `/oauth2/`, `/login/`, and `/mcp` to the backend. `/p/` is the frontend single-page app.
+nginx keeps TLS and proxies `/api/`, `/oauth2/`, `/login/`, `/mcp`, and `/cal/` to the backend. `/p/` is the frontend single-page app.
 
 ## Find the existing site
 
@@ -169,7 +169,7 @@ curl -fsS http://127.0.0.1:8080/api/health
 
 ## nginx
 
-Inside the existing `server` block that listens on 443 for `todomaps.org`, keep the certbot `ssl_certificate` lines. Set `root` to `/var/www/todomaps.org` as described above. Insert this block immediately above the existing `location /` and remove any older `/api/`, `/oauth2/`, or `/login/` locations so each path is defined once:
+Inside the existing `server` block that listens on 443 for `todomaps.org`, keep the certbot `ssl_certificate` lines. Set `root` to `/var/www/todomaps.org` as described above. Insert this block immediately above the existing `location /` and remove any older `/api/`, `/oauth2/`, `/login/`, or `/cal/` locations so each path is defined once:
 
 ```nginx
     location /api/ {
@@ -206,6 +206,14 @@ Inside the existing `server` block that listens on 443 for `todomaps.org`, keep 
         proxy_set_header Connection "";
         proxy_buffering off;
         proxy_read_timeout 3600s;
+    }
+
+    location /cal/ {
+        proxy_pass http://127.0.0.1:8080;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
     }
 
     location /p/ {

@@ -1,4 +1,4 @@
-const CACHE = "todomaps-m4-v17";
+const CACHE = "todomaps-m4-v18";
 const PRECACHE = [
   "/",
   "/index.html",
@@ -45,6 +45,7 @@ self.addEventListener("fetch", (event) => {
     url.pathname.startsWith("/oauth2/") ||
     url.pathname.startsWith("/login/") ||
     url.pathname.startsWith("/mcp") ||
+    url.pathname.startsWith("/cal/") ||
     url.pathname.startsWith("/p/")
   ) {
     return;
