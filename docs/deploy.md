@@ -2,7 +2,7 @@
 
 Production on the existing Hetzner host uses the host PostgreSQL package and a systemd service for the backend. Docker Compose stays the local development stack. The production server runs Ubuntu 26.04 LTS with nginx 1.28, and the steps below were verified there. nginx and the certbot nginx plugin already serve other domains, including the current static `todomaps.org` site. A Compose stack would add a second supervisor, a bridge network, and image pulls in front of that same nginx. Host packages get security updates with `apt`, systemd restarts the jar, and the existing deploy workflow already restarts the `todomaps` unit.
 
-A push to `main` runs the Deploy workflow. The same workflow can also be started manually from the Actions tab with **Run workflow**, and only a run on `main` deploys.
+A push to `main` runs CI, and the deploy job starts only after the frontend and backend jobs succeed. The same workflow can also be started manually from the Actions tab with **Run workflow**, and only a run on `main` deploys.
 
 Do not reinstall nginx or certbot, and do not request a new certificate while the current `todomaps.org` certificate is valid. Extend the existing site.
 
