@@ -271,3 +271,15 @@ export async function revokeCalendar(): Promise<void> {
   const response = await request("/api/calendar", { method: "DELETE" });
   if (!response.ok) throw new Error("Could not revoke the calendar feed");
 }
+
+export async function fetchReview(): Promise<{ lastReviewAt: string | null }> {
+  const response = await request("/api/review");
+  if (!response.ok) throw new Error("Could not load the weekly review");
+  return (await response.json()) as { lastReviewAt: string | null };
+}
+
+export async function completeReview(): Promise<{ lastReviewAt: string | null }> {
+  const response = await request("/api/review/complete", { method: "POST" });
+  if (!response.ok) throw new Error("Could not store the weekly review");
+  return (await response.json()) as { lastReviewAt: string | null };
+}

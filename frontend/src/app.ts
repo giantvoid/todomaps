@@ -36,6 +36,15 @@ import {
   type DueRange,
 } from "./model/due";
 import { collectNextActions, normalizeNext, setNextAction, suggestNextSibling } from "./model/next";
+import {
+  collectReviewBranches,
+  defaultPostponeDate,
+  laterReview,
+  postponeBranch,
+  reviewReminderDue,
+  stampChangedNodes,
+  type ReviewBranch,
+} from "./model/review";
 import { isThemeId, type MapNode, type MindMap, type Priority, type ThemeId } from "./model/types";
 import { assignMissingRootSides, layoutMap, type LayoutResult } from "./layout/layout";
 import { freemindToMap } from "./io/freemind";
@@ -68,8 +77,10 @@ import { ensureMapUuid, remoteToMap } from "./sync/maps";
 import {
   createCalendar,
   createToken,
+  completeReview,
   fetchCalendar,
   fetchEntitlements,
+  fetchReview,
   getRemoteMap,
   listMapVersions,
   listRemoteTrash,
@@ -128,6 +139,12 @@ export class App {
   private syncing = false;
   private clean = true;
   private conflict: { local: MindMap; server: MindMap } | null = null;
+  private lastReviewAt: string | null = null;
+  private reviewBranches: ReviewBranch[] = [];
+  private reviewIndex = 0;
+  private reviewReminderDismissed = false;
+  private reviewDateStored = false;
+  private activityBaseline: MindMap | null = null;
   private drag:
     | { kind: "pan"; x: number; y: number; panX: number; panY: number }
     | { kind: "node"; id: string; x: number; y: number; moved: boolean }
@@ -157,6 +174,7 @@ export class App {
       this.fit();
       this.frameForTouch();
     }
+    this.renderReviewReminder();
     void this.openLinkedNode();
     $("canvas").classList.add("ready");
     $("canvas").focus();
@@ -210,6 +228,8 @@ export class App {
     }
     this.map = cloneMap(active);
     this.selectedId = this.map.root.id;
+    this.lastReviewAt = meta.lastReviewAt ?? null;
+    this.activityBaseline = cloneMap(this.map);
     meta.activeMapId = this.map.id;
     await this.store.setMeta(meta);
     this.fillThemeSelect();
@@ -249,6 +269,19 @@ export class App {
     $("due-today").addEventListener("click", () => this.toggleDue("today"));
     $("due-week").addEventListener("click", () => this.toggleDue("week"));
     $("next-view").addEventListener("click", () => this.toggleNextActions(true));
+    $("review-view").addEventListener("click", () => this.openReview());
+    $("review-close").addEventListener("click", () => this.closeReview());
+    $("review").addEventListener("click", (event) => {
+      if (event.target === $("review")) this.closeReview();
+    });
+    $("review-continue").addEventListener("click", () => void this.continueReview());
+    $("review-postpone").addEventListener("click", () => void this.postponeReview());
+    $("review-delete").addEventListener("click", () => void this.deleteReviewBranch());
+    $("review-reminder-start").addEventListener("click", () => this.openReview());
+    $("review-reminder-dismiss").addEventListener("click", () => {
+      this.reviewReminderDismissed = true;
+      $("review-reminder").hidden = true;
+    });
     $("next-close").addEventListener("click", () => this.toggleNextActions(false));
     $("next-actions").addEventListener("click", (event) => {
       if (event.target === $("next-actions")) this.toggleNextActions(false);
@@ -426,12 +459,17 @@ export class App {
 
   private touch(): void {
     if (!this.map) return;
+    if (this.activityBaseline && this.activityBaseline.id === this.map.id) {
+      stampChangedNodes(this.activityBaseline.root, this.map.root, nowIso());
+    }
     normalizeNext(this.map.root);
     this.clean = false;
     this.map.updatedAt = nowIso();
+    this.activityBaseline = cloneMap(this.map);
     this.scheduleSave();
     this.fillMapSelect();
     this.render();
+    this.renderReviewReminder();
   }
 
   private scheduleSave(): void {
@@ -795,6 +833,10 @@ export class App {
       if (event.key === "Escape") this.toggleNextActions(false);
       return;
     }
+    if (!$("review").hidden) {
+      if (event.key === "Escape") this.closeReview();
+      return;
+    }
     if (!$("trash").hidden) {
       if (event.key === "Escape") void this.toggleTrash(false);
       return;
@@ -1134,6 +1176,7 @@ export class App {
     if (!map) return;
     normalizeTree(map.root);
     this.map = map;
+    this.activityBaseline = cloneMap(map);
     this.history.clear();
     this.selectedId = map.root.id;
     this.camera = { panX: 0, panY: 0, zoom: 1 };
@@ -1486,10 +1529,13 @@ export class App {
     this.renderAccount();
     if (!this.session?.authenticated) {
       this.setSyncStatus(this.session ? "Local" : "Local");
+      this.renderReviewReminder();
       return;
     }
     this.setSyncStatus("Signed in");
+    await this.syncReviewDate();
     if (sync) await this.syncAllMaps();
+    this.renderReviewReminder();
   }
 
   private async syncAllMaps(): Promise<void> {
@@ -2186,6 +2232,175 @@ export class App {
       this.render();
       await this.renderTrash();
     }
+  }
+
+  private reviewMaps(): MindMap[] {
+    return this.maps.map((item) => (this.map && item.id === this.map.id ? this.map : item));
+  }
+
+  private openReview(): void {
+    this.toggleDue(null);
+    this.toggleNextActions(false);
+    this.reviewBranches = collectReviewBranches(this.reviewMaps());
+    this.reviewIndex = 0;
+    this.reviewDateStored = false;
+    $("review").hidden = false;
+    $("review-reminder").hidden = true;
+    this.renderReview();
+  }
+
+  private closeReview(): void {
+    $("review").hidden = true;
+    $("canvas").focus();
+    this.renderReviewReminder();
+  }
+
+  private renderReview(): void {
+    const lang = uiLang();
+    $("review-title").textContent = lang === "de" ? "Wochenrückblick" : "Weekly review";
+    $("review-close").textContent = lang === "de" ? "Schließen" : "Close";
+    $("review-continue").textContent = lang === "de" ? "Weiter" : "Continue";
+    $("review-postpone").textContent = lang === "de" ? "Verschieben" : "Postpone";
+    $("review-delete").textContent = lang === "de" ? "In den Papierkorb" : "Move to trash";
+    $("review-next-label").childNodes[0]!.textContent = lang === "de" ? "Nächster Schritt " : "Next action ";
+    $("review-due-label").childNodes[0]!.textContent = lang === "de" ? "Fällig " : "Due date ";
+    const total = this.reviewBranches.length;
+    const finished = this.reviewIndex >= total;
+    $("review-step").hidden = finished;
+    $("review-done").hidden = !finished;
+    if (finished) {
+      $("review-progress").textContent = total === 0
+        ? lang === "de"
+          ? "Kein offener Zweig."
+          : "No open branch."
+        : `${total} / ${total}`;
+      ($("review-bar-fill") as HTMLElement).style.width = "100%";
+      $("review-done-text").textContent = lang === "de" ? "Rückblick erledigt" : "Review done";
+      if (!this.reviewDateStored) void this.storeReviewDate();
+      return;
+    }
+    const branch = this.reviewBranches[this.reviewIndex]!;
+    $("review-progress").textContent = `${this.reviewIndex + 1} / ${total}`;
+    ($("review-bar-fill") as HTMLElement).style.width = `${((this.reviewIndex + 1) / total) * 100}%`;
+    $("review-path").textContent = branch.path;
+    $("review-stats").textContent = `${branch.done}/${branch.total}`;
+    const stale = $("review-stale");
+    stale.hidden = !branch.stale;
+    stale.textContent = lang === "de" ? "Seit 14 Tagen kein Fortschritt." : "No progress for 14 days.";
+    $("review-step").classList.toggle("stale", branch.stale);
+    const list = $("review-tasks");
+    list.replaceChildren();
+    for (const task of branch.tasks) {
+      const item = document.createElement("li");
+      item.textContent = task.text || (lang === "de" ? "(leer)" : "(empty)");
+      list.append(item);
+    }
+    const select = $("review-next") as HTMLSelectElement;
+    select.replaceChildren();
+    const none = document.createElement("option");
+    none.value = "";
+    none.textContent = lang === "de" ? "Unverändert" : "Leave unchanged";
+    select.append(none);
+    for (const task of branch.tasks) {
+      const option = document.createElement("option");
+      option.value = task.id;
+      option.textContent = task.text || (lang === "de" ? "(leer)" : "(empty)");
+      select.append(option);
+    }
+    ($("review-due") as HTMLInputElement).value = defaultPostponeDate();
+    ($("review-delete") as HTMLButtonElement).hidden = !branch.canDelete;
+    ($("review-postpone") as HTMLButtonElement).hidden = branch.tasks.length === 0;
+    ($("review-next-label") as HTMLElement).hidden = branch.tasks.length === 0;
+  }
+
+  private async continueReview(): Promise<void> {
+    const branch = this.reviewBranches[this.reviewIndex];
+    if (!branch) return;
+    const nextId = ($("review-next") as HTMLSelectElement).value;
+    if (nextId) {
+      await this.switchMap(branch.mapId);
+      if (!this.map) return;
+      this.snapshot();
+      if (!setNextAction(this.map.root, nextId, true)) this.history.discard();
+      else this.touch();
+    }
+    this.reviewIndex += 1;
+    this.renderReview();
+  }
+
+  private async postponeReview(): Promise<void> {
+    const branch = this.reviewBranches[this.reviewIndex];
+    if (!branch) return;
+    const due = ($("review-due") as HTMLInputElement).value;
+    await this.switchMap(branch.mapId);
+    if (!this.map) return;
+    this.snapshot();
+    if (!postponeBranch(this.map.root, branch.nodeId, due)) {
+      this.history.discard();
+      return;
+    }
+    this.touch();
+    this.reviewIndex += 1;
+    this.renderReview();
+  }
+
+  private async deleteReviewBranch(): Promise<void> {
+    const branch = this.reviewBranches[this.reviewIndex];
+    if (!branch || !branch.canDelete) return;
+    await this.switchMap(branch.mapId);
+    if (!this.map) return;
+    const node = findNode(this.map.root, branch.nodeId);
+    if (!node || node.id === this.map.root.id) return;
+    this.snapshot();
+    await this.trashNode(node);
+    this.reviewBranches = collectReviewBranches(this.reviewMaps());
+    if (this.reviewIndex >= this.reviewBranches.length) this.reviewIndex = this.reviewBranches.length;
+    this.renderReview();
+  }
+
+  private async storeReviewDate(): Promise<void> {
+    this.reviewDateStored = true;
+    const at = nowIso();
+    this.lastReviewAt = at;
+    const meta = await this.store.getMeta();
+    meta.lastReviewAt = at;
+    await this.store.setMeta(meta);
+    if (this.session?.authenticated) {
+      try {
+        const saved = await completeReview();
+        this.lastReviewAt = saved.lastReviewAt ?? at;
+      } catch {
+        // The local date still counts until the next sign-in sync.
+      }
+    }
+    this.renderReviewReminder();
+  }
+
+  private async syncReviewDate(): Promise<void> {
+    if (!this.session?.authenticated) return;
+    try {
+      const remote = await fetchReview();
+      const merged = laterReview(this.lastReviewAt, remote.lastReviewAt);
+      this.lastReviewAt = merged;
+      const meta = await this.store.getMeta();
+      meta.lastReviewAt = merged;
+      await this.store.setMeta(meta);
+      if (merged && merged !== remote.lastReviewAt) await completeReview();
+    } catch {
+      // Stay on the local review date when the account request fails.
+    }
+  }
+
+  private renderReviewReminder(): void {
+    const lang = uiLang();
+    const due = !this.reviewReminderDismissed && $("review").hidden && reviewReminderDue(this.lastReviewAt, this.reviewMaps());
+    $("review-view").classList.toggle("review-due", due);
+    $("review-reminder").hidden = !due;
+    if (!due) return;
+    $("review-reminder-text").textContent =
+      lang === "de" ? "Der Wochenrückblick ist fällig." : "The weekly review is due.";
+    $("review-reminder-start").textContent = lang === "de" ? "Rückblick starten" : "Start review";
+    $("review-reminder-dismiss").textContent = lang === "de" ? "Später" : "Later";
   }
 
   private updateSearch(): void {

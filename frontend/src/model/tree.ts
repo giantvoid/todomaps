@@ -18,8 +18,14 @@ export function createNode(text = "", partial: Partial<MapNode> = {}): MapNode {
   };
   applyNodeMeta(node, partial);
   applyNext(node, partial.next);
+  copyTouchedAt(node, partial.touchedAt);
   if (partial.side === "left" || partial.side === "right") node.side = partial.side;
   return node;
+}
+
+function copyTouchedAt(node: MapNode, raw: unknown): void {
+  if (typeof raw === "string" && !Number.isNaN(Date.parse(raw))) node.touchedAt = raw;
+  else delete node.touchedAt;
 }
 
 export function isTodo(node: MapNode): boolean {
@@ -109,6 +115,7 @@ export function cloneNode(node: MapNode): MapNode {
   };
   applyNodeMeta(copy, node);
   applyNext(copy, node.next);
+  copyTouchedAt(copy, node.touchedAt);
   if (node.side === "left" || node.side === "right") copy.side = node.side;
   return copy;
 }

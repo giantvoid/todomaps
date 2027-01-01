@@ -25,6 +25,7 @@ export interface TrashEntry {
 export interface MetaState {
   activeMapId: string | null;
   migratedPoc: boolean;
+  lastReviewAt?: string | null;
 }
 
 function openDb(): Promise<IDBDatabase> {
@@ -74,9 +75,10 @@ export class MapStore {
       return {
         activeMapId: typeof meta.activeMapId === "string" ? meta.activeMapId : null,
         migratedPoc: Boolean(meta.migratedPoc),
+        lastReviewAt: typeof meta.lastReviewAt === "string" ? meta.lastReviewAt : null,
       };
     }
-    return { activeMapId: null, migratedPoc: false };
+    return { activeMapId: null, migratedPoc: false, lastReviewAt: null };
   }
 
   async setMeta(meta: MetaState): Promise<void> {

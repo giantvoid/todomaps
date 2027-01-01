@@ -20,6 +20,7 @@ export interface MapNode {
   note?: string;
   side?: "left" | "right";
   next?: true;
+  touchedAt?: string;
 }
 
 export interface MindMap {

@@ -58,6 +58,7 @@ public class AccountController {
                         "email", user.getEmail(),
                         "plan", user.getPlan().name(),
                         "createdAt", user.getCreatedAt().toString(),
+                        "lastReviewAt", user.getLastReviewAt() == null ? "" : user.getLastReviewAt().toString(),
                         "loginMethods", providers),
                 "maps", exportedMaps,
                 "tokens", tokens.list(user));

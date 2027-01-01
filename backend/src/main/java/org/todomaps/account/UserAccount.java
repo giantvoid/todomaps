@@ -29,6 +29,8 @@ public class UserAccount {
     @Column(nullable = false)
     private Instant updatedAt;
 
+    private Instant lastReviewAt;
+
     protected UserAccount() {
     }
 
@@ -63,5 +65,14 @@ public class UserAccount {
 
     public Instant getUpdatedAt() {
         return updatedAt;
+    }
+
+    public Instant getLastReviewAt() {
+        return lastReviewAt;
+    }
+
+    public void recordReview(Instant lastReviewAt) {
+        this.lastReviewAt = lastReviewAt;
+        this.updatedAt = lastReviewAt;
     }
 }

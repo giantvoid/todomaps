@@ -178,6 +178,11 @@ export function normalizeTree(node: MapNode): void {
   applyNodeMeta(node, node);
   if (node.side === "left" || node.side === "right") node.side = node.side;
   else delete node.side;
+  if (typeof node.touchedAt === "string" && !Number.isNaN(Date.parse(node.touchedAt))) {
+    node.touchedAt = node.touchedAt;
+  } else {
+    delete node.touchedAt;
+  }
   for (const child of node.children) normalizeTree(child);
 }
 
