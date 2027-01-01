@@ -63,6 +63,9 @@
       <p>Each branch can mark one open task as its next action. Select the task and press N, or use the node menu, to set or clear it. The map marks that task with the theme accent. Next, also called Nächste Schritte, lists every next action across maps with its path, for example Akquise › Welle 1 › Etengo anschreiben. Click a row to jump to the node. When a next action is marked done, the app suggests the next open sibling. Accept the hint to set it. The app never sets the next action by itself. Undo reverses the change. The mark syncs with the map.</p>
       <p lang="de">Jeder Zweig kann eine offene Aufgabe als nächsten Schritt markieren. Wähle die Aufgabe und drücke N, oder nutze das Knotenmenü, um den Schritt zu setzen oder aufzuheben. Die Karte hebt diese Aufgabe mit der Akzentfarbe des Designs hervor. Nächste Schritte, auch Next actions, listet jeden nächsten Schritt aller Karten mit seinem Pfad, zum Beispiel Akquise › Welle 1 › Etengo anschreiben. Ein Klick auf eine Zeile springt zum Knoten. Wird ein nächster Schritt erledigt, schlägt die App die nächste offene Geschwisteraufgabe vor. Übernehmen setzt sie. Die App setzt den nächsten Schritt nie von selbst. Rückgängig macht die Änderung rückgängig. Die Markierung wird mit der Karte synchronisiert.</p>
 
+      <h2>Weekly review</h2>
+      <p>Review walks every branch that still has an open task. A branch is marked when nothing in it was completed or edited for 14 days. Nodes saved before this review have no activity time of their own, so the branch uses the map's last update until one of those nodes is edited. Continue leaves the branch as it is, and can set its next action. Postpone sets a due date on the open tasks in that branch. Move to trash deletes the branch, and Trash can restore it for 30 days. The end screen says Review done and stores the date. If the last review is more than 7 days ago, a small reminder offers to start again. Signed-in accounts keep that date on the server.</p>
+
       <h2>Due dates, priority, and notes</h2>
       <p>These are free features. Double-click a node, or select it and open Details, to edit the text, a due date, an optional time, a priority, or a note. Enter saves the text and closes the panel. Escape closes it. Clear due removes the date. Open tasks show a small Overdue, Today, or Soon badge, or Überfällig, Heute, and Bald in the German UI. The badge sits in its own slot and does not cover the node text. Today, also called Heute, lists overdue tasks and tasks due today across every map. Week, also called Diese Woche, lists overdue tasks and tasks due from today through Sunday. Click a row to jump to that node.</p>
 
@@ -155,6 +158,11 @@ curl https://todomaps.org/api/public/maps/publicslug12</code></pre>
       <pre><code>curl -X PUT -H "Authorization: Bearer tm_your_token" -H "Content-Type: application/json" \
   -d '{"version":2,"title":"Akquise","theme":"light","hideDone":false,"root":{"id":"root","text":"Inbox","done":false,"collapsed":false,"children":[{"id":"task","text":"Call","done":false,"collapsed":false,"due":"2026-12-31","dueTime":"09:30","priority":"high","note":"Bring the contract","children":[]}]}}' \
   https://todomaps.org/api/maps/11111111-1111-1111-1111-111111111111</code></pre>
+
+      <h2 lang="de">Wochenrückblick</h2>
+      <div lang="de">
+        <p>Rückblick geht jeden Zweig durch, der noch eine offene Aufgabe hat. Ein Zweig wird markiert, wenn darin 14 Tage lang nichts erledigt oder geändert wurde. Knoten, die vor diesem Rückblick gespeichert wurden, haben keine eigene Aktivitätszeit. Bis einer davon geändert wird, gilt die letzte Änderung der Karte. Weiter lässt den Zweig, wie er ist, und kann den nächsten Schritt setzen. Verschieben setzt ein Fälligkeitsdatum auf die offenen Aufgaben dieses Zweigs. In den Papierkorb löscht den Zweig; der Papierkorb kann ihn 30 Tage lang wiederherstellen. Am Ende steht Rückblick erledigt, und das Datum wird gespeichert. Liegt der letzte Rückblick mehr als 7 Tage zurück, bietet ein kleiner Hinweis an, ihn erneut zu starten. Angemeldete Konten speichern das Datum auf dem Server.</p>
+      </div>
 
       <h2 lang="de">Kalender-Feed</h2>
       <div lang="de">

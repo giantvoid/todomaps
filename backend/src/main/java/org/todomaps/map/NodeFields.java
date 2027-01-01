@@ -1,5 +1,6 @@
 package org.todomaps.map;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
@@ -79,6 +80,16 @@ public final class NodeFields {
             node.put("next", true);
         } else {
             throw new InvalidMapException("next must be true or false");
+        }
+        String touchedAt = text(node.get("touchedAt"));
+        if (touchedAt == null) {
+            node.remove("touchedAt");
+        } else {
+            try {
+                node.put("touchedAt", Instant.parse(touchedAt).toString());
+            } catch (RuntimeException ex) {
+                throw new InvalidMapException("touchedAt must be an ISO-8601 instant");
+            }
         }
         String side = text(node.get("side"));
         if (side == null) {

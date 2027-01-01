@@ -44,6 +44,7 @@
           <button type="button" id="due-today" title="Heute: overdue and due today" data-en="Today" data-de="Heute">Today</button>
           <button type="button" id="due-week" title="Diese Woche" data-en="Week" data-de="Woche">Week</button>
           <button type="button" id="next-view" title="Nächste Schritte" data-en="Next" data-de="Schritte">Next</button>
+          <button type="button" id="review-view" title="Weekly review" data-en="Review" data-de="Rückblick">Review</button>
         </div>
         <div class="toolbar-right">
           <div class="menu">
@@ -144,6 +145,39 @@
           <ul id="next-results"></ul>
           <button type="button" id="next-close">Close</button>
         </div>
+      </div>
+      <div id="review" hidden>
+        <div class="panel">
+          <h1 id="review-title">Weekly review</h1>
+          <p id="review-progress"></p>
+          <div id="review-bar" aria-hidden="true"><span id="review-bar-fill"></span></div>
+          <div id="review-step">
+            <p id="review-path"></p>
+            <p id="review-stale" hidden></p>
+            <p id="review-stats"></p>
+            <ul id="review-tasks"></ul>
+            <label id="review-next-label">Next action
+              <select id="review-next"></select>
+            </label>
+            <label id="review-due-label">Due date
+              <input id="review-due" type="date" />
+            </label>
+            <div class="row">
+              <button type="button" id="review-continue">Continue</button>
+              <button type="button" id="review-postpone">Postpone</button>
+              <button type="button" id="review-delete">Move to trash</button>
+            </div>
+          </div>
+          <div id="review-done" hidden>
+            <p id="review-done-text">Review done</p>
+          </div>
+          <button type="button" id="review-close">Close</button>
+        </div>
+      </div>
+      <div id="review-reminder" hidden>
+        <p id="review-reminder-text"></p>
+        <button type="button" id="review-reminder-start">Start review</button>
+        <button type="button" id="review-reminder-dismiss">Dismiss</button>
       </div>
       <div id="next-hint" hidden>
         <p id="next-hint-text"></p>

@@ -25,6 +25,7 @@ export interface TrashEntry {
 export interface MetaState {
   activeMapId: string | null;
   migratedPoc: boolean;
+  lastReviewAt?: string | null;
 }
 
 function openDb(): Promise<IDBDatabase> {
@@ -74,9 +75,10 @@ export class MapStore {
       return {
         activeMapId: typeof meta.activeMapId === "string" ? meta.activeMapId : null,
         migratedPoc: Boolean(meta.migratedPoc),
+        lastReviewAt: typeof meta.lastReviewAt === "string" ? meta.lastReviewAt : null,
       };
     }
-    return { activeMapId: null, migratedPoc: false };
+    return { activeMapId: null, migratedPoc: false, lastReviewAt: null };
   }
 
   async setMeta(meta: MetaState): Promise<void> {
@@ -131,6 +133,15 @@ export class MapStore {
     const db = await this.db();
     const tx = db.transaction(MAPS, "readwrite");
     tx.objectStore(MAPS).delete(id);
+    await txDone(tx);
+  }
+
+  async replaceMapId(oldId: string, map: MindMap): Promise<void> {
+    const db = await this.db();
+    const tx = db.transaction(MAPS, "readwrite");
+    const store = tx.objectStore(MAPS);
+    store.put(cloneMap(map));
+    if (oldId !== map.id) store.delete(oldId);
     await txDone(tx);
   }
 
