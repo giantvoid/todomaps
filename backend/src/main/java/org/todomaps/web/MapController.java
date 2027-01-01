@@ -38,9 +38,23 @@ public class MapController {
         return maps.list(currentUser.require());
     }
 
+    @GetMapping("/next-actions")
+    public java.util.Map<String, Object> nextActions(@RequestParam(required = false) UUID mapId) {
+        return java.util.Map.of("actions", maps.listNextActions(currentUser.require(), mapId));
+    }
+
     @GetMapping("/{id}")
     public MapDtos.MapResponse get(@PathVariable UUID id) {
         return maps.get(currentUser.require(), id);
+    }
+
+    @PutMapping("/{id}/next-action")
+    public MapDtos.MapResponse setNextAction(@PathVariable UUID id, @RequestBody NextActionRequest request) {
+        return maps.setNextAction(
+                currentUser.require(), id, request.nodeId(), Boolean.TRUE.equals(request.clear()));
+    }
+
+    public record NextActionRequest(String nodeId, Boolean clear) {
     }
 
     @GetMapping("/{id}/export")

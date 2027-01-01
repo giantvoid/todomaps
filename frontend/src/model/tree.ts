@@ -1,4 +1,5 @@
 import { applyNodeMeta } from "./due";
+import { applyNext } from "./next";
 import { newId } from "./ids";
 import type { MapNode, MindMap, ThemeId } from "./types";
 
@@ -16,6 +17,7 @@ export function createNode(text = "", partial: Partial<MapNode> = {}): MapNode {
     children: partial.children ?? [],
   };
   applyNodeMeta(node, partial);
+  applyNext(node, partial.next);
   if (partial.side === "left" || partial.side === "right") node.side = partial.side;
   return node;
 }
@@ -106,6 +108,7 @@ export function cloneNode(node: MapNode): MapNode {
     children: node.children.map(cloneNode),
   };
   applyNodeMeta(copy, node);
+  applyNext(copy, node.next);
   if (node.side === "left" || node.side === "right") copy.side = node.side;
   return copy;
 }
@@ -138,6 +141,7 @@ export function addChild(parent: MapNode, text = ""): MapNode {
   parent.children.push(child);
   parent.done = false;
   parent.collapsed = false;
+  delete parent.next;
   return child;
 }
 
@@ -162,10 +166,14 @@ export function renameNode(node: MapNode, text: string): void {
 export function setNodeDone(node: MapNode, done: boolean): void {
   if (isTodo(node)) {
     node.done = done;
+    if (done) delete node.next;
     return;
   }
   walk(node, (current) => {
-    if (isTodo(current)) current.done = done;
+    if (isTodo(current)) {
+      current.done = done;
+      if (done) delete current.next;
+    }
   });
 }
 

@@ -73,6 +73,44 @@ public class MapService {
     }
 
     @Transactional(readOnly = true)
+    public List<java.util.Map<String, Object>> listNextActions(UserAccount user, UUID mapId) {
+        entitlements.require(user, Feature.MAPS);
+        List<java.util.Map<String, Object>> actions = new java.util.ArrayList<>();
+        if (mapId == null) {
+            for (MapDtos.MapSummary summary : list(user)) {
+                actions.addAll(NextActions.list(mutable(get(user, summary.id()))));
+            }
+        } else {
+            actions.addAll(NextActions.list(mutable(get(user, mapId))));
+        }
+        return actions;
+    }
+
+    @Transactional
+    public MapDtos.MapResponse setNextAction(UserAccount user, UUID id, String nodeId, boolean clear) {
+        entitlements.require(user, Feature.SYNC);
+        MapDtos.MapResponse current = get(user, id);
+        MapDtos.MapResponse mutable = mutable(current);
+        @SuppressWarnings("unchecked")
+        java.util.Map<String, Object> root = (java.util.Map<String, Object>) mutable.root();
+        NextActions.set(root, nodeId, clear);
+        return replaceDocument(user, id, current.title(), writeRoot(root));
+    }
+
+    private MapDtos.MapResponse mutable(MapDtos.MapResponse map) {
+        return new MapDtos.MapResponse(
+                map.id(),
+                map.title(),
+                map.theme(),
+                map.hideDone(),
+                map.version(),
+                objectMapper.convertValue(map.root(), java.util.Map.class),
+                map.createdAt(),
+                map.updatedAt(),
+                map.publishSlug());
+    }
+
+    @Transactional(readOnly = true)
     public MapDtos.MapResponse get(UserAccount user, UUID id) {
         entitlements.require(user, Feature.MAPS);
         return toResponse(requireOwned(user, id));

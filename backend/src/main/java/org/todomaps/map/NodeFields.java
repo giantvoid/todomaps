@@ -72,6 +72,14 @@ public final class NodeFields {
         } else {
             node.put("note", note);
         }
+        Object next = node.get("next");
+        if (next == null || Boolean.FALSE.equals(next) || "false".equals(String.valueOf(next))) {
+            node.remove("next");
+        } else if (Boolean.TRUE.equals(next) || "true".equals(String.valueOf(next))) {
+            node.put("next", true);
+        } else {
+            throw new InvalidMapException("next must be true or false");
+        }
         String side = text(node.get("side"));
         if (side == null) {
             node.remove("side");
@@ -85,6 +93,22 @@ public final class NodeFields {
             for (Object child : list) {
                 if (child instanceof Map<?, ?> childMap) {
                     sanitize((Map<String, Object>) childMap);
+                }
+            }
+        }
+        boolean leaf = !(children instanceof List<?> list) || list.isEmpty();
+        boolean done = Boolean.TRUE.equals(node.get("done"));
+        if (!leaf || done) {
+            node.remove("next");
+        }
+        if (children instanceof List<?> list) {
+            int marked = 0;
+            for (Object child : list) {
+                if (child instanceof Map<?, ?> childMap && Boolean.TRUE.equals(childMap.get("next"))) {
+                    marked++;
+                    if (marked > 1) {
+                        throw new InvalidMapException("a branch can have only one next action");
+                    }
                 }
             }
         }
