@@ -9,7 +9,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "test:e2e": "node e2e/public-map.mjs && node e2e/due-badge.mjs && node e2e/landing-session.mjs && node e2e/next-action.mjs && node e2e/calendar-feed.mjs && node e2e/weekly-review.mjs && node e2e/quick-capture.mjs && node e2e/map-focus.mjs",
+    "test:e2e": "node e2e/public-map.mjs && node e2e/due-badge.mjs && node e2e/landing-session.mjs && node e2e/next-action.mjs && node e2e/calendar-feed.mjs && node e2e/weekly-review.mjs && node e2e/quick-capture.mjs && node e2e/map-focus.mjs && node e2e/shortcuts.mjs",
     "test:watch": "vitest"
   },
   "devDependencies": {
