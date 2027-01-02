@@ -95,6 +95,24 @@ html, body, #app, #stage {
   text-align: left;
 }
 
+.menu-panel button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.menu-label { min-width: 0; }
+
+.menu-shortcut {
+  margin-left: auto;
+  color: var(--muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
 .menu-field {
   display: flex;
   flex-direction: column;
@@ -457,7 +475,22 @@ body.public-map #touch-bar { display: none !important; }
 #node-menu {
   position: fixed;
   z-index: 12;
+  min-width: 240px;
 }
+
+#node-menu button {
+  font: inherit;
+  color: var(--fg);
+  background: var(--bg-elev);
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  padding: 4px 8px;
+  min-height: 30px;
+  cursor: pointer;
+}
+
+#node-menu button:hover,
+#node-menu button:focus-visible { border-color: var(--accent); }
 
 #public-bar {
   display: flex;
@@ -524,15 +557,25 @@ body.public-map .checkmark { pointer-events: none; }
   box-shadow: var(--shadow);
   height: fit-content;
 }
+
+#help .panel {
+  width: min(520px, calc(100% - 32px));
+  max-height: calc(100vh - var(--toolbar-h) - 32px);
+  overflow: auto;
+}
 .panel h1 { margin: 0 0 12px; font-size: 18px; }
 .panel dl { margin: 0; }
 .panel dl > div {
   display: grid;
-  grid-template-columns: 140px 1fr;
+  grid-template-columns: minmax(140px, 46%) 1fr;
   gap: 8px;
   padding: 3px 0;
 }
-.panel dt { font-weight: 650; }
+.panel dt {
+  font-weight: 650;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
 .panel dd { margin: 0; color: var(--muted); }
 .panel p { color: var(--muted); }
 #premium-badge {

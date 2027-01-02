@@ -117,6 +117,17 @@ import {
 import { applyTheme, THEMES, themeList } from "./themes/themes";
 import { bindInstall } from "./pwa";
 import { applyToolbarLanguage, bindToolbarMenus, uiLang } from "./ui/menus";
+import {
+  applyShortcutHints,
+  decorateMenuItem,
+  focusShortcut,
+  matchesShortcut,
+  menuShortcut,
+  renderShortcutHelp,
+  setMenuLabel,
+  shortcutHint,
+  withShortcut,
+} from "./ui/shortcuts";
 
 interface Camera {
   panX: number;
@@ -266,7 +277,13 @@ export class App {
 
   private bindUi(): void {
     applyToolbarLanguage();
+    applyShortcutHints();
     bindToolbarMenus();
+    $("hint").textContent = shortcutHint(uiLang());
+    const helpList = $("help").querySelector("dl");
+    if (helpList) renderShortcutHelp(helpList, uiLang());
+    const helpHeading = $("help").querySelector("h1");
+    if (helpHeading) helpHeading.textContent = uiLang() === "de" ? "Tastatur" : "Keyboard";
     $("map-add").addEventListener("click", () => this.toggleNewMap(true));
     $("empty-new").addEventListener("click", () => this.toggleNewMap(true));
     $("new-map-close").addEventListener("click", () => this.toggleNewMap(false));
@@ -436,6 +453,7 @@ export class App {
     canvas.addEventListener("dblclick", (event) => this.onDoubleClick(event as MouseEvent));
     canvas.addEventListener("contextmenu", (event) => this.onContextMenu(event as MouseEvent));
     $("node-menu").addEventListener("click", (event) => this.onNodeMenuClick(event));
+    $("node-menu").addEventListener("keydown", (event) => this.onNodeMenuKey(event));
     window.addEventListener("pointerdown", (event) => {
       if (!(event.target instanceof Node) || !$("node-menu").contains(event.target)) this.closeNodeMenu();
     });
@@ -501,8 +519,8 @@ export class App {
     this.renderInboxButton();
     this.syncEmptyState();
     const hideDone = $("hide-done") as HTMLButtonElement;
-    if (uiLang() === "de") hideDone.textContent = this.map?.hideDone ? "Erledigte zeigen" : "Erledigte ausblenden";
-    else hideDone.textContent = this.map?.hideDone ? "Show done" : "Hide done";
+    if (uiLang() === "de") setMenuLabel(hideDone, this.map?.hideDone ? "Erledigte zeigen" : "Erledigte ausblenden");
+    else setMenuLabel(hideDone, this.map?.hideDone ? "Show done" : "Hide done");
     if (this.map) ($("theme-select") as HTMLSelectElement).value = this.map.theme;
     ($("undo-btn") as HTMLButtonElement).disabled = !this.history.canUndo;
     ($("redo-btn") as HTMLButtonElement).disabled = !this.history.canRedo;
@@ -898,13 +916,19 @@ export class App {
     const typingInField =
       target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement;
     if (this.editing) return;
-    if (!typingInField && !event.ctrlKey && !event.metaKey && !event.altKey && /^[1-4]$/.test(event.key)) {
+    const focusKeys: { id: "focus-all" | "focus-today" | "focus-week" | "focus-next"; mode: FocusMode }[] = [
+      { id: "focus-all", mode: "all" },
+      { id: "focus-today", mode: "today" },
+      { id: "focus-week", mode: "week" },
+      { id: "focus-next", mode: "next" },
+    ];
+    const focusHit = typingInField ? undefined : focusKeys.find((item) => matchesShortcut(event, item.id));
+    if (focusHit) {
       event.preventDefault();
-      const modes: FocusMode[] = ["all", "today", "week", "next"];
-      this.setFocusMode(modes[Number(event.key) - 1]!);
+      this.setFocusMode(focusHit.mode);
       return;
     }
-    if (!typingInField && event.key === "/" && !event.ctrlKey && !event.metaKey && !event.altKey) {
+    if (!typingInField && matchesShortcut(event, "capture")) {
       event.preventDefault();
       this.openCapture();
       return;
@@ -919,7 +943,7 @@ export class App {
     }
     if (!$("search").hidden) {
       if (event.key === "Escape") this.toggleSearch(false);
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "f") event.preventDefault();
+      if (matchesShortcut(event, "search")) event.preventDefault();
       return;
     }
     if (!$("node-menu").hidden && event.key === "Escape") {
@@ -943,7 +967,7 @@ export class App {
       return;
     }
     if (!$("help").hidden) {
-      if (event.key === "Escape" || event.key === "?") this.toggleHelp(false);
+      if (event.key === "Escape" || matchesShortcut(event, "help")) this.toggleHelp(false);
       return;
     }
     if (!$("account").hidden) {
@@ -962,23 +986,23 @@ export class App {
     }
 
     const meta = event.ctrlKey || event.metaKey;
-    if (meta && event.key.toLowerCase() === "z" && !event.shiftKey) {
+    if (matchesShortcut(event, "undo")) {
       event.preventDefault();
       this.undo();
       return;
     }
-    if (meta && (event.key.toLowerCase() === "y" || (event.key.toLowerCase() === "z" && event.shiftKey))) {
+    if (matchesShortcut(event, "redo")) {
       event.preventDefault();
       this.redo();
       return;
     }
-    if (meta && (event.key.toLowerCase() === "k" || event.key.toLowerCase() === "f")) {
+    if (matchesShortcut(event, "search")) {
       event.preventDefault();
       this.toggleSearch(true);
       return;
     }
     if (event.key === "Escape") this.closeNodeMenu();
-    if (event.key === "?" || (event.shiftKey && event.key === "/")) {
+    if (matchesShortcut(event, "help")) {
       event.preventDefault();
       this.toggleHelp(true);
       return;
@@ -987,7 +1011,7 @@ export class App {
     const node = findNode(this.map.root, this.selectedId);
     if (!node) return;
 
-    if (event.key === "Tab") {
+    if (matchesShortcut(event, "add-child")) {
       event.preventDefault();
       this.snapshot();
       const child = addChild(node);
@@ -996,7 +1020,7 @@ export class App {
       this.beginEdit(child.id);
       return;
     }
-    if (event.key === "Enter") {
+    if (matchesShortcut(event, "add-sibling")) {
       event.preventDefault();
       this.snapshot();
       const sibling = addSibling(this.map.root, node.id);
@@ -1007,44 +1031,44 @@ export class App {
       }
       return;
     }
-    if (event.key === " ") {
+    if (matchesShortcut(event, "toggle-done")) {
       event.preventDefault();
       this.markDone(node);
       return;
     }
-    if (event.key === "n" || event.key === "N") {
+    if (matchesShortcut(event, "next-action")) {
       event.preventDefault();
       this.toggleNextAction(node);
       return;
     }
-    if (event.key === "F2") {
+    if (matchesShortcut(event, "rename")) {
       event.preventDefault();
       this.beginEdit(node.id);
       return;
     }
-    if (event.key === "Delete" || event.key === "Backspace") {
+    if (matchesShortcut(event, "delete")) {
       if (node.id === this.map.root.id) return;
       event.preventDefault();
       this.snapshot();
       void this.trashNode(node);
       return;
     }
-    if (event.key === "+" || event.key === "=" || event.key === "-" || event.key === "_") {
+    if (matchesShortcut(event, "collapse") || matchesShortcut(event, "expand")) {
       if (isGroup(node)) {
         event.preventDefault();
         const shown = !node.collapsed || Boolean(this.focusView?.expand.has(node.id));
-        const collapse = (event.key === "-" || event.key === "_") && shown;
-        const expand = (event.key === "+" || event.key === "=") && !shown;
+        const collapse = matchesShortcut(event, "collapse") && shown;
+        const expand = matchesShortcut(event, "expand") && !shown;
         if (collapse || expand) this.toggleGroup(node);
       }
       return;
     }
-    if (event.altKey && event.key.startsWith("Arrow")) {
+    if (matchesShortcut(event, "reorder") || matchesShortcut(event, "indent")) {
       event.preventDefault();
       this.moveSelection(event.key);
       return;
     }
-    if (event.key.startsWith("Arrow")) {
+    if (matchesShortcut(event, "move-selection")) {
       event.preventDefault();
       this.navigate(event.key);
       return;
@@ -1931,6 +1955,7 @@ export class App {
       button.role = "menuitem";
       button.dataset.action = item.action;
       button.textContent = item.label;
+      decorateMenuItem(button, menuShortcut(item.action, Boolean(node.collapsed)));
       menu.append(button);
     }
     menu.hidden = false;
@@ -1943,6 +1968,25 @@ export class App {
 
   private closeNodeMenu(): void {
     $("node-menu").hidden = true;
+  }
+
+  private onNodeMenuKey(event: KeyboardEvent): void {
+    const items = [...$("node-menu").querySelectorAll<HTMLButtonElement>("button")];
+    const index = items.indexOf(document.activeElement as HTMLButtonElement);
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      this.closeNodeMenu();
+      $("canvas").focus();
+      return;
+    }
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp" && event.key !== "Home" && event.key !== "End") return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.key === "Home") items[0]?.focus();
+    else if (event.key === "End") items[items.length - 1]?.focus();
+    else if (event.key === "ArrowDown") items[(index + 1) % items.length]?.focus();
+    else items[(index - 1 + items.length) % items.length]?.focus();
   }
 
   private onNodeMenuClick(event: Event): void {
@@ -2171,6 +2215,8 @@ export class App {
     for (const button of $("focus-modes").querySelectorAll<HTMLButtonElement>("[data-mode]")) {
       const mode = button.dataset.mode as FocusMode;
       button.textContent = `${labels[mode]} ${counts[mode]}`;
+      const shortcut = focusShortcut(mode);
+      if (shortcut) button.setAttribute("aria-label", withShortcut(button.textContent, shortcut));
       button.setAttribute("aria-checked", mode === this.focusMode ? "true" : "false");
       button.tabIndex = mode === this.focusMode ? 0 : -1;
     }

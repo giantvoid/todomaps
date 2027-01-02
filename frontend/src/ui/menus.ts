@@ -6,7 +6,10 @@ export function applyToolbarLanguage(root: ParentNode = document): void {
   const lang = uiLang();
   for (const node of root.querySelectorAll<HTMLElement>("[data-en][data-de]")) {
     const text = lang === "de" ? node.dataset.de : node.dataset.en;
-    if (text) node.textContent = text;
+    if (!text) continue;
+    const label = node.querySelector(".menu-label");
+    if (label) label.textContent = text;
+    else node.textContent = text;
   }
   for (const node of root.querySelectorAll<HTMLElement>("[data-en-label][data-de-label]")) {
     const label = lang === "de" ? node.dataset.deLabel : node.dataset.enLabel;
@@ -92,7 +95,7 @@ export function bindToolbarMenus(root: ParentNode = document): void {
     });
     panel.addEventListener("click", (event) => {
       const target = event.target;
-      if (target instanceof HTMLButtonElement) closeAll();
+      if (target instanceof Element && target.closest("button")) closeAll();
     });
   }
 
